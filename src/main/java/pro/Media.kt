@@ -1,0 +1,117 @@
+package pro
+import android.graphics.*
+import android.media.*
+import java.io.*
+import java.nio.*
+import kotlin.math.*
+
+fun Bitmap.webp(q:Int)=ByteArrayOutputStream().also{compress(Bitmap.CompressFormat.WEBP,q,it)}.toByteArray()
+private fun ByteArrayOutputStream.num(n:Int,k:Int){repeat(k){write(n ushr (8*it))}}
+private fun ByteArrayOutputStream.chunk(id:String,bytes:ByteArray){
+ write(id.toByteArray());num(bytes.size,4);write(bytes);if(bytes.size%2!=0)write(0)
+}
+fun animate(ms:Int,frame:(Int)->Bitmap):ByteArray{
+ for(rate in listOf(12,8,5,3,2)){
+  val count=max(2,ms*rate/1000)
+  val out=ByteArrayOutputStream()
+  out.write("WEBP".toByteArray())
+  out.chunk("VP8X",byteArrayOf(18,0,0,0,-1,1,0,-1,1,0))
+  out.chunk("ANIM",ByteArray(6))
+  for(i in 0 until count){
+   val b=frame(i*ms/count)
+   val data=b.webp(30+rate*4); b.recycle()
+   val payload=ByteArrayOutputStream()
+   payload.num(0,6);payload.num(511,3);payload.num(511,3)
+   payload.num((i+1)*ms/count-i*ms/count,3);payload.write(2)
+   var pos=12
+   while(pos+8<=data.size){
+    val size=ByteBuffer.wrap(data,pos+4,4).order(ByteOrder.LITTLE_ENDIAN).int
+    val n=8+size+size%2
+    if(String(data,pos,4) in listOf("VP8 ","VP8L","ALPH"))payload.write(data,pos,n)
+    pos+=n
+   }
+   out.chunk("ANMF",payload.toByteArray())
+   if(out.size()>500000)break
+  }
+  if(out.size()<=499992)return ByteArrayOutputStream().apply{chunk("RIFF",out.toByteArray())}.toByteArray()
+ }
+ error("Shorten this clip")
+}
+fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
+ val x=MediaExtractor()
+ val info=MediaCodec.BufferInfo()
+ val pcm=ArrayList<Short>()
+ var hz=48000
+ try{
+  x.setDataSource(src.path)
+  val track=(0 until x.trackCount).firstOrNull{x.getTrackFormat(it).getString("mime")!!.startsWith("audio/")}?:return
+  x.selectTrack(track);x.seekTo(start*1000L,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+  val fmt=x.getTrackFormat(track)
+  val dec=MediaCodec.createDecoderByType(fmt.getString("mime")!!)
+  try{
+   dec.configure(fmt,null,null,0);dec.start()
+   var end=false
+   while(true){
+    if(!end){
+     val i=dec.dequeueInputBuffer(10000)
+     if(i>=0){
+      val n=x.readSampleData(dec.getInputBuffer(i)!!,0)
+      end=n<0 || x.sampleTime>=(start+ms)*1000L
+      dec.queueInputBuffer(i,0,if(end)0 else n,max(0L,x.sampleTime),if(end)4 else 0)
+      if(!end)x.advance()
+     }
+    }
+    val j=dec.dequeueOutputBuffer(info,10000)
+    if(j>=0){
+     val f=dec.outputFormat;hz=f.getInteger("sample-rate")
+     val ch=f.getInteger("channel-count")
+     val buf=dec.getOutputBuffer(j)!!.order(ByteOrder.nativeOrder()).asShortBuffer()
+     var k=0
+     while(buf.remaining()>=ch){
+      var sum=0;repeat(ch){sum+=buf.get().toInt()}
+      val t=info.presentationTimeUs+k++*1000000L/hz
+      if(t in start*1000L until (start+ms)*1000L)pcm.add((sum/ch).toShort())
+     }
+     dec.releaseOutputBuffer(j,false)
+     if(info.flags and 4!=0)break
+    }
+   }
+  }finally{dec.release()}
+ }finally{x.release()}
+ require(pcm.isNotEmpty()){"Empty sound selection"}
+ val enc=MediaCodec.createEncoderByType("audio/opus")
+ val mux=MediaMuxer(dest.path,MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG)
+ try{
+  enc.configure(MediaFormat.createAudioFormat("audio/opus",48000,1).apply{setInteger("bitrate",32000)},null,null,1)
+  enc.start()
+  var track=-1;var at=0;var done=false
+  val step=hz/48000.0*when(effect){2->0.8;3->1.3;else->1.0}
+  val total=min(475200,(pcm.size/step).toInt())
+  while(true){
+   if(!done){
+    val i=enc.dequeueInputBuffer(10000)
+    if(i>=0){
+     val buf=enc.getInputBuffer(i)!!.order(ByteOrder.nativeOrder())
+     val n=minOf(960,total-at,buf.remaining()/2)
+     repeat(n){
+      val k=((at+it)*step).toInt()
+      var v=pcm[k].toDouble()
+      if(effect==1 && k>=hz/5)v+=pcm[k-hz/5]*0.45
+      if(effect==4)v*=cos((at+it)*0.011)
+      buf.putShort((v*gain).toInt().coerceIn(-32768,32767).toShort())
+     }
+     done=n==0;enc.queueInputBuffer(i,0,n*2,at*1000000L/48000,if(done)4 else 0);at+=n
+    }
+   }
+   val j=enc.dequeueOutputBuffer(info,10000)
+   if(j==-2){track=mux.addTrack(enc.outputFormat);mux.start()}
+   if(j>=0){
+    if(info.size>0 && info.flags and 2==0)mux.writeSampleData(track,enc.getOutputBuffer(j)!!,info)
+    enc.releaseOutputBuffer(j,false)
+    if(info.flags and 4!=0)break
+   }
+  }
+  mux.stop()
+ }finally{enc.release();mux.release()}
+ require(dest.length() in 1L..256000L)
+}

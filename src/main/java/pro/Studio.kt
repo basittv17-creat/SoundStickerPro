@@ -1,0 +1,248 @@
+package pro
+import android.app.*
+import android.content.*
+import android.graphics.*
+import android.graphics.drawable.*
+import android.media.*
+import android.net.Uri
+import android.os.Bundle
+import android.view.*
+import android.widget.*
+import java.io.File
+import kotlin.concurrent.thread
+import com.google.android.play.core.appupdate.*
+import com.google.android.play.core.install.model.*
+
+class Studio:Activity(){
+ val prefs by lazy{getSharedPreferences("studio",0)}
+ lateinit var body:LinearLayout
+ var player:MediaPlayer?=null
+ var recorder:MediaRecorder?=null
+ var src:File?=null
+ var snd:File?=null
+ var busy=false
+ var preview:ImageView?=null
+ fun dp(n:Int)=(resources.displayMetrics.density*n).toInt()
+ fun t(en:String,ur:String,hi:String)=when(resources.configuration.locales[0].language){"ur"->ur;"hi"->hi;else->en}
+ override fun attachBaseContext(base:Context){
+  val lang=base.getSharedPreferences("studio",0).getString("lang","").orEmpty()
+  val c=android.content.res.Configuration(base.resources.configuration)
+  if(lang.isNotEmpty())c.setLocale(java.util.Locale.forLanguageTag(lang))
+  super.attachBaseContext(base.createConfigurationContext(c))
+ }
+ fun msg(s:String)=Toast.makeText(this,s,Toast.LENGTH_LONG).show()
+ fun dialog(title:String,options:List<String>,action:(Int)->Unit){
+  AlertDialog.Builder(this).setTitle(title).setItems(options.toTypedArray()){_,i->action(i)}.show()
+ }
+ fun label(s:String,size:Float=16f)=TextView(this).apply{
+  text=s;textSize=size;setTextColor(0xff241943.toInt());setPadding(0,dp(12),0,dp(8));body.addView(this)
+ }
+ fun button(s:String,run:()->Unit)=Button(this).apply{
+  text=s;isAllCaps=false;textSize=16f;setTextColor(Color.WHITE)
+  background=GradientDrawable().apply{setColor(0xff5626d9.toInt());cornerRadius=dp(16).toFloat()}
+  body.addView(this,LinearLayout.LayoutParams(-1,dp(54)).apply{topMargin=dp(10)})
+  setOnClickListener{if(!busy)runCatching{run()}.onFailure{msg(it.message?:"Unavailable")}}
+ }
+ fun clear(){player?.release();player=null;body.removeAllViews();preview=null}
+ override fun onCreate(b:Bundle?){
+  super.onCreate(b)
+  val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(0xfff6f4ff.toInt())}
+  root.setOnApplyWindowInsetsListener{v,i->v.setPadding(dp(20),i.systemWindowInsetTop,dp(20),i.systemWindowInsetBottom);i}
+  val bar=LinearLayout(this);root.addView(bar)
+  bar.addView(TextView(this).apply{text="SoundSticker Pro";textSize=23f;setTextColor(0xff42219c.toInt());setTypeface(null,1)},LinearLayout.LayoutParams(0,-2,1f))
+  bar.addView(Button(this).apply{text="⋮";textSize=24f;contentDescription="Menu";setOnClickListener{if(!busy)menu()}})
+  body=LinearLayout(this).apply{orientation=1;setPadding(0,0,0,dp(30))}
+  root.addView(ScrollView(this).apply{addView(body)})
+  setContentView(root);home();updates(false)
+ }
+ fun menu(){
+  dialog("SoundSticker Pro",listOf("Language · زبان · भाषा",t("Privacy policy","رازداری","गोपनीयता"),t("Check for updates","اپ ڈیٹ چیک کریں","अपडेट देखें"),"How to use","Home")){
+   when(it){
+    0->dialog("Language",listOf("System","English","اردو","हिन्दी")){i->prefs.edit().putString("lang",listOf("","en","ur","hi")[i]).apply();recreate()}
+    1->AlertDialog.Builder(this).setTitle("Privacy").setMessage("Media and recordings are processed locally. Only packs you choose are provided to WhatsApp. Google Play handles update checks. Delete packs here or clear app data to remove local projects. Copies shared elsewhere remain there.").setPositiveButton("OK",null).show()
+    2->updates(true)
+    3->msg("Pick media, preview, save three stickers of the same type, then add the pack.")
+    else->home()
+   }
+  }
+ }
+ fun updates(manual:Boolean){
+  fun due()=System.currentTimeMillis()-prefs.getLong("shown",0)>=432000000L
+  if(!manual&&!due())return
+  val manager=AppUpdateManagerFactory.create(this)
+  manager.appUpdateInfo.addOnFailureListener{if(manual)msg("Google Play unavailable")}.addOnSuccessListener{info->
+   if(isFinishing||isDestroyed||busy)return@addOnSuccessListener
+   if(info.installStatus()==InstallStatus.DOWNLOADED){
+    if(manual||due()){
+     prefs.edit().putLong("shown",System.currentTimeMillis()).apply()
+     AlertDialog.Builder(this).setMessage("Restart to finish update?").setPositiveButton("Restart"){_,_->manager.completeUpdate()}.setNegativeButton("Skip",null).show()
+    }
+   }else if(info.updateAvailability()==UpdateAvailability.UPDATE_AVAILABLE && (manual||due())){
+    prefs.edit().putLong("shown",System.currentTimeMillis()).apply()
+    AlertDialog.Builder(this).setTitle(t("Update available","اپ ڈیٹ دستیاب ہے","अपडेट उपलब्ध है")).setNegativeButton(t("Skip","چھوڑ دیں","छोड़ें"),null).setPositiveButton(t("Update","اپ ڈیٹ","अपडेट")){_,_->
+     runCatching{if(!info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)|| !manager.startUpdateFlowForResult(info,AppUpdateType.FLEXIBLE,this,88))startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id="+packageName)))}.onFailure{msg("Google Play unavailable")}
+    }.show()
+   }else if(manual)msg("No update available")
+  }
+ }
+ fun home(){
+  clear();src=null;snd=null
+  body.addView(ImageView(this).apply{setImageDrawable(applicationInfo.loadIcon(packageManager))},-1,dp(106))
+  label(t("Create a sound sticker","آواز والا اسٹیکر بنائیں","आवाज़ वाला स्टिकर बनाएँ"),21f)
+  button(t("Video to sticker","ویڈیو سے اسٹیکر","वीडियो से स्टिकर")){pick(1,"video/*")}
+  button(t("Photo + voice","تصویر اور آواز","फ़ोटो और आवाज़")){pick(1,"image/*")}
+  button(t("Import old sticker","پرانا اسٹیکر منتخب کریں","पुराना स्टिकर चुनें")){pick(1,"image/webp")}
+  label(t("My packs","میرے پیک","मेरे पैक"),21f)
+  dirs().forEach{d->button(File(d,"title").readText()+"  ·  "+d.items().size+"/30"){pack(d)}}
+ }
+ fun dirs()=filesDir.listFiles().orEmpty().filter{it.isDirectory&&File(it,"title").exists()}
+ fun pack(d:File){
+  clear();label(File(d,"title").readText(),22f)
+  if(d.items().size<3)label("Save at least 3 stickers to export") else for(pkg in listOf("com.whatsapp","com.whatsapp.w4b")){
+   button(if(pkg.endsWith("w4b"))"Add to WhatsApp Business" else "Add to WhatsApp"){
+    startActivity(Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").setPackage(pkg).putExtra("sticker_pack_id",d.name).putExtra("sticker_pack_name",File(d,"title").readText()).putExtra("sticker_pack_authority",packageName+".packs"))
+   }
+  }
+  button("Rename"){name{File(d,"title").writeText(it);pack(d)}}
+  d.items().forEach{f->
+   val iv=ImageView(this);body.addView(iv,-1,dp(156));show(iv,f)
+   button("Play sound"){play(f.sound())}
+   button("Edit a copy"){src=f;snd=f.sound().takeIf{it.exists()};edit()}
+   button("Delete"){confirm{f.delete();f.sound().delete();File(d,"title").setLastModified(System.currentTimeMillis());pack(d)}}
+  }
+  button("Delete pack"){confirm{d.deleteRecursively();home()}}
+  button("Home"){home()}
+ }
+ fun confirm(f:()->Unit){AlertDialog.Builder(this).setMessage("Delete permanently?").setNegativeButton("Cancel",null).setPositiveButton("Delete"){_,_->f()}.show()}
+ fun name(f:(String)->Unit){
+  val input=EditText(this)
+  AlertDialog.Builder(this).setTitle("Pack name").setView(input).setPositiveButton("Save"){_,_->input.text.toString().trim().take(100).ifBlank{"My stickers"}.let(f)}.show()
+ }
+ fun show(iv:ImageView,f:File){
+  val drawable=ImageDecoder.decodeDrawable(ImageDecoder.createSource(f))
+  iv.setImageDrawable(drawable);(drawable as? Animatable)?.start()
+ }
+ fun play(f:File){
+  if(!f.exists()){msg("No audio");return}
+  player?.release();player=MediaPlayer().apply{setDataSource(f.path);prepare();start()}
+ }
+ fun pick(code:Int,type:String)=startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_MIME_TYPES,if(code==2)arrayOf("audio/*","video/*") else arrayOf(type)),code)
+ override fun onActivityResult(code:Int,result:Int,data:Intent?){
+  super.onActivityResult(code,result,data)
+  if(result!=RESULT_OK||code !in 1..2)return
+  val uri=data?.data?:return
+  val video=contentResolver.getType(uri)?.startsWith("video/")==true
+  work({
+   val f=File(cacheDir,if(code==2)"audio" else if(video)"clip" else "photo")
+   contentResolver.openInputStream(uri)!!.use{input->f.outputStream().use{input.copyTo(it)}}
+   f
+  }){f->if(code==1){src=f;snd=if(video)f else null;edit()}else{snd=f;msg("Sound attached")}}
+ }
+ fun <T> work(task:()->T,finish:(T)->Unit){
+  busy=true;msg("Processing…")
+  thread{
+   val r=runCatching(task)
+   runOnUiThread{busy=false;if(!isDestroyed&&!isFinishing)r.onSuccess{runCatching{finish(it)}.onFailure{e->msg(e.toString())}}.onFailure{msg(it.toString())}}
+  }
+ }
+ fun slider(title:String,maxVal:Int,initial:Int):SeekBar{
+  val l=label("$title  $initial")
+  return SeekBar(this).apply{max=maxVal;progress=initial;body.addView(this);setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{
+   override fun onProgressChanged(b:SeekBar,v:Int,user:Boolean){l.text="$title  $v"}
+   override fun onStartTrackingTouch(b:SeekBar){}
+   override fun onStopTrackingTouch(b:SeekBar){}
+  })}
+ }
+ fun edit(){
+  clear()
+  val f=src!!
+  val video=f.name=="clip"
+  val iv=ImageView(this);preview=iv;body.addView(iv,-1,dp(220))
+  var duration=10000
+  var animated=false
+  if(video){
+   val m=MediaMetadataRetriever()
+   try{m.setDataSource(f.path);duration=m.extractMetadata(9)!!.toInt();iv.setImageBitmap(m.getScaledFrameAtTime(0,2,512,512))}finally{m.release()}
+  }else{
+   val drawable=ImageDecoder.decodeDrawable(ImageDecoder.createSource(f)){decoder,info,_->if(info.size.width>1024||info.size.height>1024)decoder.setTargetSampleSize(maxOf(info.size.width,info.size.height)/512)}
+   iv.setImageDrawable(drawable);animated=drawable is AnimatedImageDrawable
+   (drawable as? Animatable)?.start()
+  }
+  val start=slider("Video start (ms)",duration,0)
+  val length=slider("Length (ms)",10000,minOf(duration,3000))
+  val zoom=slider("Zoom %",300,100)
+  val x=slider("Horizontal",200,100);val y=slider("Vertical",200,100)
+  val rotation=slider("Rotation",360,0)
+  val caption=EditText(this).apply{hint="Caption or emoji";body.addView(this)}
+  val offset=slider("Audio start (ms)",120000,0)
+  val gain=slider("Volume %",200,100)
+  val effects=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,listOf("Original","Echo","Deep","Chipmunk","Robot"));body.addView(this)}
+  button("Import audio or video sound"){pick(2,"*/*")}
+  button("Mute"){snd=null;msg("Muted")}
+  val record=button("Record voice"){}
+  record.setOnClickListener{
+   if(busy)return@setOnClickListener
+   if(recorder!=null){stopRecording();record.text="Record voice"}
+   else if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0)requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),4)
+   else runCatching{
+    val file=File(cacheDir,"voice.m4a")
+    recorder=MediaRecorder().also{r->r.setAudioSource(1);r.setOutputFormat(2);r.setAudioEncoder(3);r.setOutputFile(file.path);r.setMaxDuration(10000);r.setOnInfoListener{_,_,_->stopRecording();record.text="Record voice"};r.prepare();r.start()}
+    record.text="Stop recording"
+   }.onFailure{msg(it.toString())}
+  }
+  fun render(save:Boolean){
+   stopRecording()
+   val sound=snd;val from=start.progress;val ms=minOf(length.progress,if(video)duration-from else 10000)
+   require(ms>=100){"Select a longer segment"}
+   val z=zoom.progress.coerceAtLeast(1)/100f;val dx=x.progress;val dy=y.progress;val angle=rotation.progress.toFloat()
+   val text=caption.text.toString();val off=offset.progress+if(video&&sound==f)from else 0
+   val volume=gain.progress/100f;val fx=effects.selectedItemPosition
+   work({
+    val out=File(cacheDir,"preview.webp");out.sound().delete()
+    fun draw(b:Bitmap):Bitmap{
+     val result=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888)
+     val c=Canvas(result);val scale=500f/maxOf(b.width,b.height)*z
+     c.save();c.translate(256f+(dx-100)*2.56f,256f+(dy-100)*2.56f);c.rotate(angle);c.scale(scale,scale)
+     c.drawBitmap(b,-b.width/2f,-b.height/2f,Paint(3));c.restore();b.recycle()
+     val paint=Paint(1).apply{textAlign=Paint.Align.CENTER;textSize=48f;color=Color.BLACK;strokeWidth=6f;style=Paint.Style.STROKE}
+     c.drawText(text,256f,456f,paint);paint.style=Paint.Style.FILL;paint.color=Color.WHITE;c.drawText(text,256f,456f,paint)
+     return result
+    }
+    if(video){
+     val m=MediaMetadataRetriever()
+     try{m.setDataSource(f.path);out.writeBytes(animate(ms){i->draw(m.getScaledFrameAtTime((from+i)*1000L,3,512,512)!!)})}finally{m.release()}
+    }else if(animated){
+     require(f.length()<=500000 && String(f.readBytes(),0,4)=="RIFF" && BitmapFactory.decodeFile(f.path)?.let{it.width==512&&it.height==512}==true){"Choose a 512px animated WebP under 500 KB"}
+     f.copyTo(out,true)
+    }else{
+     val bmp=draw(ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)){d,info,_->d.allocator=ImageDecoder.ALLOCATOR_SOFTWARE;d.setTargetSampleSize((maxOf(info.size.width,info.size.height)/768).coerceAtLeast(1))})
+     for(q in 90 downTo 10 step 10){out.writeBytes(bmp.webp(q));if(out.length()<=100000)break}
+     require(out.length()<=100000)
+    }
+    if(sound!=null)audio(sound,out.sound(),off,ms,fx,volume)
+    out
+   }){out->show(iv,out);if(out.sound().exists())play(out.sound());if(save)saveTo(out,if(video||animated)"v" else "a")}
+  }
+  if(animated)label("Animated originals keep their visuals. Only sound edits apply.")
+  button(t("Preview","پیش منظر","पूर्वावलोकन")){render(false)}
+  button(t("Save to pack","پیک میں محفوظ کریں","पैक में सहेजें")){render(true)}
+  button("Home"){stopRecording();home()}
+ }
+ fun saveTo(out:File,kind:String){
+  fun save(d:File,title:String){
+   d.mkdirs();val dest=File(d,System.currentTimeMillis().toString()+".webp")
+   out.copyTo(dest);if(out.sound().exists())out.sound().copyTo(dest.sound())
+   val bmp=ImageDecoder.decodeBitmap(ImageDecoder.createSource(dest)){decoder,_,_->decoder.setTargetSize(96,96);decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE}
+   File(d,"tray.png").outputStream().use{bmp.compress(Bitmap.CompressFormat.PNG,100,it)}
+   File(d,"title").writeText(title);pack(d)
+  }
+  val list=dirs().filter{it.name.startsWith(kind)&&it.items().size<30}
+  dialog("Save to",list.map{File(it,"title").readText()}+"New pack"){i->
+   if(i==list.size){if(dirs().size>=10)msg("10 pack limit")else name{save(File(filesDir,kind+System.currentTimeMillis()),it)}}
+   else save(list[i],File(list[i],"title").readText())
+  }
+ }
+ fun stopRecording(){recorder?.let{r->recorder=null;runCatching{r.stop();snd=File(cacheDir,"voice.m4a")}.onFailure{msg("Recording too short")};r.release()}}
+ override fun onStop(){stopRecording();player?.release();player=null;super.onStop()}
+ override fun onBackPressed(){if(!busy){stopRecording();if(src!=null||body.getChildAt(0) !is ImageView)home()else finish()}}
+}

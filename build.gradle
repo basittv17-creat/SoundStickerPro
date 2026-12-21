@@ -1,0 +1,21 @@
+plugins {
+ id 'com.android.application' version '8.10.1'
+ id 'org.jetbrains.kotlin.android' version '2.1.21'
+}
+android {
+ namespace 'com.soundsticker.studio'
+ compileSdk 36
+ defaultConfig {
+  applicationId 'com.SoundSticker.SoundStickerPro'
+  minSdk 29
+  targetSdk 36
+  versionCode 1
+  versionName '1.0.0'
+ }
+ buildTypes { release {
+  minifyEnabled true
+  shrinkResources true
+  proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+ } }
+}
+dependencies { implementation 'com.google.android.play:app-update:2.1.0' }
