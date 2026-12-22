@@ -322,8 +322,33 @@ class ProjectCanvasView(
         return true
     }
 
+    private fun ensureRenderAssetsReady() {
+        val visualLayers = layers.filter {
+            it.visible && (it.kind == LayerKind.IMAGE || it.kind == LayerKind.STICKER || it.kind == LayerKind.VIDEO_FRAME)
+        }
+        var loading = false
+        var failed = false
+        visualLayers.forEach { layer ->
+            val cached = bitmaps[layer.id]
+            if (cached == null || cached.isRecycled) {
+                if (!java.io.File(layer.source).isFile) {
+                    error("A project media file is missing. Re-import the image or video before exporting.")
+                }
+                if (layer.id in failedBitmapIds) {
+                    failed = true
+                } else {
+                    loading = true
+                    bitmap(layer)
+                }
+            }
+        }
+        if (failed) error("A project image could not be decoded. Re-import that media before exporting.")
+        if (loading) error("Project images are still loading. Please wait a moment, then export again.")
+    }
+
     fun renderToBitmap(size: Int = 512, transparent: Boolean = canvasColor == Color.TRANSPARENT): Bitmap {
         require(size in 128..2048)
+        ensureRenderAssetsReady()
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
         transparentRender = transparent
