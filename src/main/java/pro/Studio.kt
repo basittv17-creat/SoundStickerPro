@@ -46,12 +46,12 @@ class Studio:Activity(){
  fun clear(){player?.release();player=null;body.removeAllViews();preview=null}
  override fun onCreate(b:Bundle?){
   super.onCreate(b)
-  val root=LinearLayout(this).apply{orientation=1;setBackgroundColor(0xfff6f4ff.toInt())}
+  val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(0xfff6f4ff.toInt())}
   root.setOnApplyWindowInsetsListener{v,i->v.setPadding(dp(20),i.systemWindowInsetTop,dp(20),i.systemWindowInsetBottom);i}
   val bar=LinearLayout(this);root.addView(bar)
-  bar.addView(TextView(this).apply{text="SoundSticker Pro";textSize=23f;setTextColor(0xff42219c.toInt());setTypeface(null,1)},LinearLayout.LayoutParams(0,-2,1f))
+  bar.addView(TextView(this).apply{text="SoundSticker Pro";textSize=23f;setTextColor(0xff42219c.toInt());setTypeface(null,Typeface.BOLD)},LinearLayout.LayoutParams(0,-2,1f))
   bar.addView(Button(this).apply{text="⋮";textSize=24f;contentDescription="Menu";setOnClickListener{if(!busy)menu()}})
-  body=LinearLayout(this).apply{orientation=1;setPadding(0,0,0,dp(30))}
+  body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(0,0,0,dp(30))}
   root.addView(ScrollView(this).apply{addView(body)})
   setContentView(root);home();updates(false)
  }
@@ -162,7 +162,7 @@ class Studio:Activity(){
   var animated=false
   if(video){
    val m=MediaMetadataRetriever()
-   try{m.setDataSource(f.path);duration=m.extractMetadata(9)!!.toInt();iv.setImageBitmap(m.getScaledFrameAtTime(0,2,512,512))}finally{m.release()}
+   try{m.setDataSource(f.path);duration=m.extractMetadata(9)!!.toInt();iv.setImageBitmap(m.getScaledFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,512,512))}finally{m.release()}
   }else{
    val drawable=ImageDecoder.decodeDrawable(ImageDecoder.createSource(f)){decoder,info,_->if(info.size.width>1024||info.size.height>1024)decoder.setTargetSampleSize(maxOf(info.size.width,info.size.height)/512)}
    iv.setImageDrawable(drawable);animated=drawable is AnimatedImageDrawable
@@ -183,10 +183,10 @@ class Studio:Activity(){
   record.setOnClickListener{
    if(busy)return@setOnClickListener
    if(recorder!=null){stopRecording();record.text="Record voice"}
-   else if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=0)requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),4)
+   else if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),4)
    else runCatching{
     val file=File(cacheDir,"voice.m4a")
-    recorder=MediaRecorder().also{r->r.setAudioSource(1);r.setOutputFormat(2);r.setAudioEncoder(3);r.setOutputFile(file.path);r.setMaxDuration(10000);r.setOnInfoListener{_,_,_->stopRecording();record.text="Record voice"};r.prepare();r.start()}
+    recorder=MediaRecorder().also{r->r.setAudioSource(MediaRecorder.AudioSource.MIC);r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);r.setOutputFile(file.path);r.setMaxDuration(10000);r.setOnInfoListener{_,_,_->stopRecording();record.text="Record voice"};r.prepare();r.start()}
     record.text="Stop recording"
    }.onFailure{msg(it.toString())}
   }
@@ -210,7 +210,7 @@ class Studio:Activity(){
     }
     if(video){
      val m=MediaMetadataRetriever()
-     try{m.setDataSource(f.path);out.writeBytes(animate(ms){i->draw(m.getScaledFrameAtTime((from+i)*1000L,3,512,512)!!)})}finally{m.release()}
+     try{m.setDataSource(f.path);out.writeBytes(animate(ms){i->draw(m.getScaledFrameAtTime((from+i)*1000L,MediaMetadataRetriever.OPTION_CLOSEST,512,512)!!)})}finally{m.release()}
     }else if(animated){
      require(f.length()<=500000 && String(f.readBytes(),0,4)=="RIFF" && BitmapFactory.decodeFile(f.path)?.let{it.width==512&&it.height==512}==true){"Choose a 512px animated WebP under 500 KB"}
      f.copyTo(out,true)
