@@ -99,10 +99,19 @@ class Packs : ContentProvider() {
     }
 
     private fun available(id: String?) = PackStore.list(context!!.filesDir).filter { dir ->
-        (id == null || id == dir.name) && dir.child("tray.png").isFile &&
-            StickerRules.isValidPackSize(dir.items().size) && dir.items().all {
-                StickerRules.isValidStickerFileName(it.name) && it.length() in 1..StickerRules.MAX_ANIMATED_WEBP_BYTES
-            }
+        (id == null || id == dir.name) && runCatching {
+            dir.title()
+            dir.version()
+            val tray = dir.child("tray.png")
+            val items = dir.items()
+            val animated = dir.name.startsWith("v")
+            tray.isFile && tray.length() in 1..StickerRules.MAX_TRAY_BYTES &&
+                StickerRules.isValidPackSize(items.size) && items.all {
+                    StickerRules.isValidStickerFileName(it.name) &&
+                        it.length() in 1..(if (animated) StickerRules.MAX_ANIMATED_WEBP_BYTES
+                            else StickerRules.MAX_STATIC_WEBP_BYTES)
+                }
+        }.getOrDefault(false)
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
