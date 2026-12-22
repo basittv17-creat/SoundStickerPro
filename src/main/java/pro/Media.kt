@@ -213,7 +213,7 @@ fun animateFrameSequence(durationsMs: List<Int>, frame: (Int) -> Bitmap): ByteAr
         if (!exceededLimit) {
             val body = ByteArrayOutputStream().apply {
                 write("WEBP".toByteArray(StandardCharsets.US_ASCII))
-                chunk("VP8X", byteArrayOf((2 or if (hasAlpha) 0x10 else 0).toByte(), 0, 0, 0, -1, 1, 0, -1, 1, 0))
+                chunk("VP8X", byteArrayOf((2 or (if (hasAlpha) 0x10 else 0)).toByte(), 0, 0, 0, -1, 1, 0, -1, 1, 0))
                 chunk("ANIM", ByteArray(6))
                 write(frameChunks.toByteArray())
             }

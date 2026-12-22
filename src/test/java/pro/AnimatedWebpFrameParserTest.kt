@@ -17,7 +17,7 @@ class AnimatedWebpFrameParserTest {
         this[0] = flags.toByte(); this[4] = 0xff.toByte(); this[5] = 1
         this[7] = 0xff.toByte(); this[8] = 1
     }
-    private fun frame(x: Int, y: Int, w: Int, h: Int, ms: Int, flags: Int): ByteArray {
+    private fun frame(x: Int, y: Int, w: Int, h: Int, ms: Int, flags: Int, withAlpha: Boolean = false): ByteArray {
         val head = ByteArray(16).apply {
             le((x / 2).toLong(), 3).copyInto(this, 0)
             le((y / 2).toLong(), 3).copyInto(this, 3)
@@ -26,15 +26,16 @@ class AnimatedWebpFrameParserTest {
             le(ms.toLong(), 3).copyInto(this, 12)
             this[15] = flags.toByte()
         }
-        return head + chunk("VP8L", byteArrayOf(0x2f, 0xff.toByte(), 0xc1.toByte(), 0x7f, 0))
+        val losslessHeader = byteArrayOf(0x2f, 0xff.toByte(), 0xc1.toByte(), 0x7f, if (withAlpha) 0x10 else 0)
+        return head + chunk("VP8L", losslessHeader)
     }
     private fun sample(): ByteArray {
         val body = ByteArrayOutputStream().apply {
             write("WEBP".toByteArray())
-            write(chunk("VP8X", header(2)))
+            write(chunk("VP8X", header(0x12)))
             write(chunk("ANIM", ByteArray(6)))
             write(chunk("ANMF", frame(0, 0, 512, 512, 120, 2)))
-            write(chunk("ANMF", frame(20, 10, 64, 32, 180, 1)))
+            write(chunk("ANMF", frame(20, 10, 64, 32, 180, 1, true)))
         }.toByteArray()
         return ByteArrayOutputStream().apply {
             write("RIFF".toByteArray()); write(le(body.size.toLong(), 4)); write(body)
@@ -61,6 +62,7 @@ class AnimatedWebpFrameParserTest {
             assertFalse(parsed.frames[1].noBlend)
             assertTrue(parsed.frames[1].disposeToBackground)
             assertTrue(String(parsed.frames[0].standaloneWebp, 0, 4) == "RIFF")
+            assertEquals(0x10.toByte(), parsed.frames[1].standaloneWebp[20])
         } finally { file.delete() }
     }
 
