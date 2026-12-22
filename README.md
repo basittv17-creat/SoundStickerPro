@@ -87,3 +87,5 @@ The app's menu accessibility label, onboarding navigation controls, tutorial tex
 Animated-editor mode is now selected from bounded RIFF/WebP inspection rather than relying solely on the Android drawable class. An animated non-WebP import is rejected, and devices that cannot produce an animated WebP preview receive a clear error rather than an apparently static preview paired with animated export.
 
 Media lifecycle cleanup now stops any active voice recording and audio playback when the screen changes, the activity stops or it is destroyed, and stops an animated image drawable before detaching its view. Player reset/release failures are contained so cleanup can continue.
+
+Android instrumentation smoke tests are now present for a real Android WebP encode/decode round-trip with transparency and project metadata persistence across repository recreation. CI compiles the androidTest Kotlin source, but does not claim to run it; execute it on an emulator or physical device before release.

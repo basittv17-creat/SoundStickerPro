@@ -171,7 +171,7 @@ Do not report “100% complete” merely because code compiles. Completion requi
 2. Read this file and the current `README.md`, `STORE_RELEASE_CHECKLIST.md`, manifest, Gradle configuration, media pipeline, editor, project repository, pack provider and all tests.
 3. Create a short internal task checklist, then immediately implement the work. Do not stop and ask the user to approve ordinary engineering choices.
 4. Work in coherent changes. Keep the app compiling as you go. Add tests with each feature.
-5. Run the exact CI commands locally where possible: `gradle --no-daemon testDebugUnitTest compileDebugKotlin lintDebug`. Fix all failures; do not suppress lint or remove tests to hide defects.
+5. Run the exact CI commands locally where possible: `gradle --no-daemon testDebugUnitTest compileDebugKotlin compileDebugAndroidTestKotlin lintDebug`. Fix all failures; do not suppress lint or remove tests to hide defects.
 6. Review the final diff for accidental deletions, secrets, generated build artifacts and unrelated changes.
 7. Commit all completed source/documentation/workflow changes. Push to `origin main` if direct push is permitted. If branch protection blocks it, create a branch and pull request; do not bypass protection or force-push. Report the PR and the exact blocker.
 8. Wait for Master Command CI on the final commit. If it fails, inspect logs, fix the cause, commit and push again.

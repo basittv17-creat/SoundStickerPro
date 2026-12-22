@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gradle --no-daemon --stacktrace testDebugUnitTest compileDebugKotlin lintDebug
+          gradle --no-daemon --stacktrace testDebugUnitTest compileDebugKotlin compileDebugAndroidTestKotlin lintDebug
 
       - name: Upload test and lint reports
         if: always()
