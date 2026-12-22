@@ -196,6 +196,7 @@ class Studio:Activity(){
     }finally{metadata.release()}
     require(duration in 100L..StickerRules.MAX_SOUND_DURATION_MS){"Project audio must be 0.1 to 10 seconds"}
     audio(source,output.sound(),0,duration.toInt(),0,1f)
+    require(StickerRules.isValidSoundFile(output.sound(),duration)){"Generated voice sticker does not meet WhatsApp sound limits"}
    }else output.sound().delete()
    output
   }){file->saveTo(file,"a")}
