@@ -324,6 +324,15 @@ class Studio:Activity(){
     val input=EditText(this).apply{setText(layer.text)}
     AlertDialog.Builder(this).setTitle("Edit text layer").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(text=input.text.toString().take(300))else it});layerManager(id)}.show()
    }
+   button(t("Duplicate layer","لیئر کی نقل بنائیں","लेयर की प्रतिलिपि बनाएँ")){
+    val now=projectRepo.load(id)?:return@button
+    if(now.layers.size>=100){msg(t("Layer limit reached","لیئر کی حد پوری ہو گئی","लेयर सीमा पूरी हो गई"));return@button}
+    val indexNow=now.layers.indexOfFirst{it.id==layer.id}
+    if(indexNow<0)return@button
+    val list=now.layers.toMutableList()
+    list.add(indexNow+1,list[indexNow].copy(id="layer_"+java.util.UUID.randomUUID().toString(),locked=false))
+    projectRepo.updateLayers(id,list);layerManager(id)
+   }
    button("Delete layer"){confirm{val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.filterNot{it.id==layer.id});layerManager(id)}}
   }
   button("Add text layer"){addProjectText(id)}
