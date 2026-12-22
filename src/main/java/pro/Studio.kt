@@ -130,7 +130,6 @@ class Studio:Activity(){
   clear();activeProjectId=null
   label("My Projects",22f)
   button("New blank project"){name{title->runCatching{val project=projectRepo.create(title);openProject(project.id)}.onFailure{msg(it.message?:"Could not create project")}}}
-  button("Create project from current media"){if(src==null)msg("Import media from the home screen first")else createProjectFromCurrent()}
   val projects=projectRepo.list()
   if(projects.isEmpty())label("No saved projects yet. Import media, edit it, then save as a project.")
   projects.forEach{p->
@@ -233,6 +232,27 @@ class Studio:Activity(){
    }else output.sound().delete()
    output
   }){file->saveTo(file,"a")}
+ }
+ fun createProjectFromRendered(rendered:File){
+  name{title->runCatching{
+   val project=projectRepo.create(title)
+   try{
+    val media=File(File(File(filesDir,"projects"),project.id),"media").apply{mkdirs()}
+    require(media.usableSpace>rendered.length()+2L*1024*1024){"Not enough free storage for this project"}
+    val image=File(media,"sticker.webp")
+    rendered.copyTo(image,true)
+    val layers=mutableListOf(EditorLayer("rendered",LayerKind.IMAGE,image.absolutePath))
+    val sound=rendered.sound()
+    if(sound.isFile){
+     require(media.usableSpace>sound.length()+2L*1024*1024){"Not enough free storage for project audio"}
+     val audio=File(media,"voice.opus")
+     sound.copyTo(audio,true)
+     layers+=EditorLayer("audio",LayerKind.AUDIO,audio.absolutePath)
+    }
+    projectRepo.updateLayers(project.id,layers)
+    openProject(project.id)
+   }catch(error:Throwable){projectRepo.delete(project.id);throw error}
+  }.onFailure{msg(it.message?:"Could not save rendered project")}}
  }
  fun addImportedLayerToProject(id:String,file:File,video:Boolean){
   val p=projectRepo.load(id)?:return
@@ -489,7 +509,7 @@ class Studio:Activity(){
     record.text="Stop recording"
    }.onFailure{msg(it.toString())}
   }
-  fun render(save:Boolean){
+  fun render(save:Boolean,asProject:Boolean=false){
    stopRecording()
    val sound=snd;val from=start.progress;val ms=minOf(length.progress,if(video)duration-from else 10000)
    require(ms>=100){"Select a longer segment"}
@@ -520,12 +540,12 @@ class Studio:Activity(){
     }
     if(sound!=null)audio(sound,out.sound(),off,ms,fx,volume)
     out
-   }){out->show(iv,out);if(out.sound().exists())play(out.sound());if(save)saveTo(out,if(video||animated)"v" else "a")}
+   }){out->show(iv,out);if(out.sound().exists())play(out.sound());if(asProject)createProjectFromRendered(out) else if(save)saveTo(out,if(video||animated)"v" else "a")}
   }
   if(animated)label("Animated originals keep their visuals. Only sound edits apply.")
   button(t("Preview","پیش منظر","पूर्वावलोकन")){render(false)}
   button(t("Save to pack","پیک میں محفوظ کریں","पैक में सहेजें")){render(true)}
-  button("Save as project"){createProjectFromCurrent()}
+  button("Save edited result as project"){render(false,true)}
   button("Home"){stopRecording();home()}
  }
  fun saveTo(out:File,kind:String){
