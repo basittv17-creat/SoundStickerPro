@@ -52,17 +52,25 @@ object StorageGuard {
             throw IOException("Could not create the destination folder")
         }
 
+        if (expectedBytes != null && !hasSpace(parent.usableSpace, expectedBytes, reserveBytes)) {
+            throw IOException("Not enough free storage. Please free some space and try again")
+        }
         val staged = File.createTempFile("ssp-import-", ".part", parent)
         var published = false
         try {
             var total = 0L
+            var emptyReads = 0
             FileOutputStream(staged).use { output ->
                 val buffer = ByteArray(BUFFER_SIZE)
                 while (true) {
                     ProcessingCancellation.ensureActive()
                     val count = input.read(buffer)
                     if (count < 0) break
-                    if (count == 0) continue
+                    if (count == 0) {
+                        if (++emptyReads >= 16) throw IOException("Source stream stopped making progress")
+                        continue
+                    }
+                    emptyReads = 0
 
                     if (count.toLong() > maxBytes - total) {
                         val limitMb = (maxBytes + 1_048_575L) / 1_048_576L
