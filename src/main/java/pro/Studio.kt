@@ -325,7 +325,11 @@ class Studio : Activity() {
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code,result,data)
-        if (code in 41..42 && result != RESULT_OK) msg(S.wa_error)
+        if (code in 41..42) {
+            if (result == RESULT_OK) msg(S.saved)
+            else msg(S.wa_error)
+            return
+        }
         if (code in 1..5 && result == RESULT_OK && data != null) {
             if (job != null) pendingResult = code to data else safe { receive(code,data) }
         }
