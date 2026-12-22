@@ -75,3 +75,5 @@ Project export now verifies that every visible image, sticker and video-frame la
 The project editor displays an automatic-save status. Layer changes and canvas background updates are persisted immediately through the repository's atomic metadata writes, with the bounded undo/redo journal saved alongside them.
 
 Project metadata writes now retain a previous valid snapshot as a backup. If the current properties file cannot be parsed or fails layer validation, the repository attempts to load and atomically restore the backup. Recovery is covered by unit tests; recovery of media files themselves still depends on their project-local copies being present.
+
+Imported animated WebP stickers can now be parsed frame-by-frame, composited using frame offsets, timing and disposal/blend flags, visually transformed and captioned across the animation, then re-encoded as animated WebP. The frame sequence keeps only the canvas, one decoded frame and one snapshot at a time instead of retaining every frame bitmap. Real-device checks of alpha, frame timing and WhatsApp compatibility remain required before release.

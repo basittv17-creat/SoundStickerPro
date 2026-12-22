@@ -711,14 +711,14 @@ class Studio:Activity(){
    (drawable as? Animatable)?.start()
   }
   // Do not expose edit controls that do not affect every frame of an imported animation.
-  val start=if(!animated)slider("Video start (ms)",duration,0) else null
-  val length=if(!animated)slider("Length (ms)",10000,minOf(duration,3000)) else null
-  val zoom=if(!animated)slider("Zoom %",300,100) else null
-  val x=if(!animated)slider("Horizontal",200,100) else null
-  val y=if(!animated)slider("Vertical",200,100) else null
-  val rotation=if(!animated)slider("Rotation",360,0) else null
-  val caption=if(!animated)EditText(this).apply{hint="Caption or emoji";body.addView(this)} else null
-  if(animated)label("Animated WebP visual editing is not available yet. The source animation is preserved; sound can still be added or replaced.")
+  val start=if(video)slider("Video start (ms)",duration,0) else null
+  val length=if(video)slider("Length (ms)",duration,minOf(duration,3000)) else null
+  val zoom=slider("Zoom %",300,100)
+  val x=slider("Horizontal",200,100)
+  val y=slider("Vertical",200,100)
+  val rotation=slider("Rotation",360,0)
+  val caption=EditText(this).apply{hint="Caption or emoji";body.addView(this)}
+  if(animated)label(t("Visual edits are applied to every animation frame.","تصویری تبدیلیاں اینیمیشن کے ہر فریم پر لاگو ہوں گی۔","विज़ुअल बदलाव एनिमेशन के हर फ़्रेम पर लागू होंगे।"))
   val offset=slider("Audio start (ms)",120000,0)
   val gain=slider("Volume %",200,100)
   val effects=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,listOf("Original","Echo","Deep","Chipmunk","Robot"));body.addView(this)}
@@ -760,8 +760,10 @@ class Studio:Activity(){
      val m=MediaMetadataRetriever()
      try{m.setDataSource(f.path);out.writeBytes(animate(ms){i->draw(m.getScaledFrameAtTime((from+i)*1000L,MediaMetadataRetriever.OPTION_CLOSEST,512,512)!!)})}finally{m.release()}
     }else if(animated){
-     require(f.length()<=500000 && String(f.readBytes(),0,4)=="RIFF" && BitmapFactory.decodeFile(f.path)?.let{it.width==512&&it.height==512}==true){"Choose a 512px animated WebP under 500 KB"}
-     StorageGuard.copyFile(f,out,StickerRules.MAX_ANIMATED_WEBP_BYTES)
+     AnimatedWebpFrameSequence(f).use{sequence->
+      out.writeBytes(animate(ms){i->draw(sequence.frameAt(i))})
+     }
+     require(StickerRules.isValidStickerFile(out,true)){"Edited animation does not meet WhatsApp WebP limits"}
     }else{
      val bmp=draw(ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)){d,info,_->d.allocator=ImageDecoder.ALLOCATOR_SOFTWARE;d.setTargetSampleSize((maxOf(info.size.width,info.size.height)/768).coerceAtLeast(1))})
      for(q in 90 downTo 10 step 10){out.writeBytes(bmp.webp(q));if(out.length()<=100000)break}
@@ -771,7 +773,7 @@ class Studio:Activity(){
     out
    }){out->show(iv,out);if(out.sound().exists())play(out.sound());if(asProject)createProjectFromRendered(out) else if(save)saveTo(out,if(video||animated)"v" else "a")}
   }
-  if(animated)label("Animated originals keep their visuals. Only sound edits apply.")
+  if(animated)label(t("This animation can be visually edited without flattening it.","اس اینیمیشن میں ترمیم کرتے وقت اسے ایک تصویر میں تبدیل نہیں کیا جائے گا۔","इस एनिमेशन को एक ही तस्वीर में बदले बिना एडिट किया जा सकता है।"))
   button(t("Preview","پیش منظر","पूर्वावलोकन")){render(false)}
   button(t("Save to pack","پیک میں محفوظ کریں","पैक में सहेजें")){render(true)}
   button("Save edited result as project"){render(false,true)}
