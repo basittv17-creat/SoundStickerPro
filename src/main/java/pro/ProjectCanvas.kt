@@ -132,8 +132,12 @@ class ProjectCanvasView(
             "RIGHT" -> Paint.Align.RIGHT
             else -> Paint.Align.CENTER
         }
-        val typefaceStyle = (if (layer.bold) Typeface.BOLD else Typeface.NORMAL) or
-            (if (layer.italic) Typeface.ITALIC else Typeface.NORMAL)
+        val typefaceStyle = when {
+            layer.bold && layer.italic -> Typeface.BOLD_ITALIC
+            layer.bold -> Typeface.BOLD
+            layer.italic -> Typeface.ITALIC
+            else -> Typeface.NORMAL
+        }
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = align
             textSize = (side * layer.textSize * layer.scale).coerceIn(12f, 160f)
