@@ -21,7 +21,8 @@ fun Studio.receive(code: Int, data: Intent) {
     if (code == 3) {
         val clip = data.clipData
         if (clip == null || !StickerRules.isValidPackSize(clip.itemCount)) { msg(S.select_batch); return }
-        val uris = List(clip.itemCount) { checkNotNull(clip.getItemAt(it).uri) }
+        val uris = List(clip.itemCount) { clip.getItemAt(it).uri }.filterNotNull()
+        if (uris.size != clip.itemCount || uris.any { it.scheme != "content" }) { msg(S.select_batch); return }
         name(title=S.pack_name) { title ->
             work({
                 PackStore.edit(filesDir,"a"+System.currentTimeMillis(),title) { stage ->
