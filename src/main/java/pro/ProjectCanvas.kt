@@ -101,7 +101,8 @@ class ProjectCanvasView(
                             inSampleSize = sample
                             inPreferredConfig = Bitmap.Config.ARGB_8888
                         }
-                        BitmapFactory.decodeFile(file.path, options) ?: error("Could not decode project image")
+                        val decoded = BitmapFactory.decodeFile(file.path, options) ?: error("Could not decode project image")
+                        ImageOrientation.apply(file, decoded)
                     }
                 }.getOrNull()
 

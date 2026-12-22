@@ -148,7 +148,8 @@ class Studio:Activity(){
     require(bounds.outWidth>0&&bounds.outHeight>0)
     var sample=1
     while(maxOf(bounds.outWidth/sample,bounds.outHeight/sample)>256)sample*=2
-    BitmapFactory.decodeFile(file.path,BitmapFactory.Options().apply{inSampleSize=sample})
+    val decoded=BitmapFactory.decodeFile(file.path,BitmapFactory.Options().apply{inSampleSize=sample}) ?: error("Could not decode project thumbnail")
+    ImageOrientation.apply(file,decoded)
    }
   }.getOrNull()
  }

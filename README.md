@@ -63,3 +63,7 @@ The app does not read WhatsApp's private storage or databases. Users must explic
 See [Privacy Policy](PRIVACY_POLICY.md) and [Google Play release checklist](STORE_RELEASE_CHECKLIST.md).
 
 The project is not yet certified as release-ready. The Master Command CI workflow runs source tests, Kotlin compilation and Android lint only; it does not create an APK or AAB. The project editor provides native compositing, layer transforms, text layers and sound attachment; it is not a full professional timeline editor. Imported animated WebP visual editing remains unsupported, and codec availability requires real-device validation. Do not publish until these limitations are resolved, all release checklist items are verified on real devices, and current WhatsApp sound-sticker integration is tested end-to-end.
+
+
+### Image orientation
+Project thumbnails and project-canvas image layers now read EXIF orientation metadata before rendering. This corrects rotated or mirrored camera photos without modifying the original imported file. Missing or unsupported EXIF metadata safely falls back to the image's stored orientation.
