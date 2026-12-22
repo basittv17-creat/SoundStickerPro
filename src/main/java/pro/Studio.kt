@@ -22,6 +22,8 @@ class Studio:Activity(){
  var snd:File?=null
  var busy=false
  var preview:ImageView?=null
+ var activeProjectId:String?=null
+ private val projectRepo by lazy{ProjectRepository(File(filesDir,"projects"))}
  fun dp(n:Int)=(resources.displayMetrics.density*n).toInt()
  fun t(en:String,ur:String,hi:String)=when(resources.configuration.locales[0].language){"ur"->ur;"hi"->hi;else->en}
  override fun attachBaseContext(base:Context){
@@ -94,10 +96,110 @@ class Studio:Activity(){
   button(t("Video to sticker","ویڈیو سے اسٹیکر","वीडियो से स्टिकर")){pick(1,"video/*")}
   button(t("Photo + voice","تصویر اور آواز","फ़ोटो और आवाज़")){pick(1,"image/*")}
   button(t("Import old sticker","پرانا اسٹیکر منتخب کریں","पुराना स्टिकर चुनें")){pick(1,"image/webp")}
+  button(t("My projects","میرے پروجیکٹس","मेरे प्रोजेक्ट")){projectGallery()}
   label(t("My packs","میرے پیک","मेरे पैक"),21f)
   dirs().forEach{d->button(File(d,"title").readText()+"  ·  "+d.items().size+"/30"){pack(d)}}
  }
  fun dirs()=filesDir.listFiles().orEmpty().filter{it.isDirectory&&File(it,"title").exists()}
+ fun projectGallery(){
+  clear();activeProjectId=null
+  label("My Projects",22f)
+  button("Create project from current media"){if(src==null)msg("Choose a photo, video or old sticker first")else createProjectFromCurrent()}
+  val projects=projectRepo.list()
+  if(projects.isEmpty())label("No saved projects yet. Import media, edit it, then save as a project.")
+  projects.forEach{p->
+   button(p.name+" · "+p.layers.size+" layers"){openProject(p.id)}
+   button("Rename · "+p.name){name{projectRepo.rename(p.id,it);projectGallery()}}
+   button("Delete · "+p.name){confirm{projectRepo.delete(p.id);projectGallery()}}
+  }
+  button("Home"){home()}
+ }
+ fun createProjectFromCurrent(){
+  val source=src?:run{msg("Choose media first");return}
+  name{title->
+   runCatching{
+    val p=projectRepo.create(title)
+    val folder=File(File(filesDir,"projects"),p.id)
+    val media=File(folder,"media").apply{mkdirs()}
+    val suffix=if(source.name=="clip")".mp4" else if(source.name=="photo")".webp" else "."+source.extension
+    val copy=File(media,"source"+suffix)
+    source.copyTo(copy,true)
+    val layers=mutableListOf(EditorLayer("media",if(source.name=="clip")LayerKind.VIDEO_FRAME else LayerKind.IMAGE,copy.absolutePath))
+    snd?.takeIf{it.isFile}?.let{sound->
+     val audio=File(media,"voice."+if(sound.extension.isBlank())"m4a" else sound.extension)
+     sound.copyTo(audio,true);layers+=EditorLayer("audio",LayerKind.AUDIO,audio.absolutePath)
+    }
+    projectRepo.updateLayers(p.id,layers)
+    openProject(p.id)
+   }.onFailure{msg(it.message?:"Could not save project")}
+  }
+ }
+ fun openProject(id:String){
+  val p=projectRepo.load(id)?:run{msg("Project not found");projectGallery();return}
+  clear();activeProjectId=id
+  label(p.name,22f)
+  val visible=p.layers.filter{it.visible}
+  visible.filter{it.kind==LayerKind.IMAGE||it.kind==LayerKind.STICKER||it.kind==LayerKind.VIDEO_FRAME}.forEach{layer->
+   val file=File(layer.source)
+   if(file.isFile)runCatching{
+    val iv=ImageView(this);body.addView(iv,-1,dp(190))
+    if(file.extension.equals("webp",true))show(iv,file)
+    else if(file.extension.equals("mp4",true)){
+     val retriever=MediaMetadataRetriever()
+     try{retriever.setDataSource(file.path);iv.setImageBitmap(retriever.getScaledFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,512,512))}finally{retriever.release()}
+    }else iv.setImageBitmap(BitmapFactory.decodeFile(file.path))
+   }
+  }
+  visible.filter{it.kind==LayerKind.TEXT}.forEach{label(it.text,22f)}
+  visible.filter{it.kind==LayerKind.AUDIO}.forEach{layer->button("Play project audio"){play(File(layer.source))}}
+  button("Add text layer"){addProjectText(id)}
+  button("Import another image or video layer"){activeProjectId=id;pick(1,"image/*")}
+  button("Layers manager"){layerManager(id)}
+  button("Undo"){projectRepo.undo(id);openProject(id)}
+  button("Redo"){projectRepo.redo(id);openProject(id)}
+  button("Rename project"){name{projectRepo.rename(id,it);openProject(id)}}
+  button("Home"){activeProjectId=null;home()}
+ }
+ fun addImportedLayerToProject(id:String,file:File,video:Boolean){
+  val p=projectRepo.load(id)?:return
+  val media=File(File(File(filesDir,"projects"),id),"media").apply{mkdirs()}
+  val dest=File(media,"layer_"+System.currentTimeMillis()+if(video)".mp4" else ".webp")
+  runCatching{
+   file.copyTo(dest,true)
+   val layer=EditorLayer("layer_"+System.currentTimeMillis(),if(video)LayerKind.VIDEO_FRAME else LayerKind.IMAGE,dest.absolutePath)
+   projectRepo.updateLayers(id,p.layers+layer);openProject(id)
+  }.onFailure{msg(it.message?:"Import failed")}
+ }
+ fun addProjectText(id:String){
+  val input=EditText(this).apply{hint="Enter text or emoji"}
+  AlertDialog.Builder(this).setTitle("New text layer").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Add"){_,_->
+   val p=projectRepo.load(id)?:return@setPositiveButton
+   val layer=EditorLayer("text_"+System.currentTimeMillis(),LayerKind.TEXT,"",text=input.text.toString().take(300))
+   projectRepo.updateLayers(id,p.layers+layer);openProject(id)
+  }.show()
+ }
+ fun layerManager(id:String){
+  val p=projectRepo.load(id)?:return
+  clear();label("Layers · "+p.name,22f)
+  p.layers.forEachIndexed{index,layer->
+   label("${index+1}. ${layer.kind} · ${layer.text.ifBlank{File(layer.source).name}}",15f)
+   button(if(layer.visible)"Hide layer" else "Show layer"){
+    val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(visible=!it.visible)else it});layerManager(id)
+   }
+   button("Move up"){if(index>0){val now=projectRepo.load(id)!!;val list=now.layers.toMutableList();java.util.Collections.swap(list,index,index-1);projectRepo.updateLayers(id,list);layerManager(id)}}
+   button("Move down"){if(index<p.layers.lastIndex){val now=projectRepo.load(id)!!;val list=now.layers.toMutableList();java.util.Collections.swap(list,index,index+1);projectRepo.updateLayers(id,list);layerManager(id)}}
+   if(layer.kind==LayerKind.TEXT)button("Edit text"){
+    val input=EditText(this).apply{setText(layer.text)}
+    AlertDialog.Builder(this).setTitle("Edit text layer").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(text=input.text.toString().take(300))else it});layerManager(id)}.show()
+   }
+   button("Delete layer"){confirm{val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.filterNot{it.id==layer.id});layerManager(id)}}
+  }
+  button("Add text layer"){addProjectText(id)}
+  button("Undo"){projectRepo.undo(id);layerManager(id)}
+  button("Redo"){projectRepo.redo(id);layerManager(id)}
+  button("Back to project"){openProject(id)}
+ }
+
  fun pack(d:File){
   clear();label(File(d,"title").readText(),22f)
   if(d.items().size<3)label("Save at least 3 stickers to export") else for(pkg in listOf("com.whatsapp","com.whatsapp.w4b")){
@@ -160,7 +262,7 @@ class Studio:Activity(){
     }
    }
    f
-  }){f->if(code==1){src=f;snd=if(video)f else null;edit()}else{snd=f;msg("Sound attached")}}
+  }){f->if(code==1){src=f;snd=if(video)f else null;if(activeProjectId!=null)addImportedLayerToProject(activeProjectId!!,f,video) else edit()}else{snd=f;msg("Sound attached")}}
  }
  fun <T> work(task:()->T,finish:(T)->Unit){
   busy=true;msg("Processing…")
@@ -250,6 +352,7 @@ class Studio:Activity(){
   if(animated)label("Animated originals keep their visuals. Only sound edits apply.")
   button(t("Preview","پیش منظر","पूर्वावलोकन")){render(false)}
   button(t("Save to pack","پیک میں محفوظ کریں","पैक में सहेजें")){render(true)}
+  button("Save as project"){createProjectFromCurrent()}
   button("Home"){stopRecording();home()}
  }
  fun saveTo(out:File,kind:String){
