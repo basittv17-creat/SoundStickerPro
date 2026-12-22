@@ -59,7 +59,7 @@ class Studio:Activity(){
   dialog("SoundSticker Pro",listOf("Language · زبان · भाषा",t("Privacy policy","رازداری","गोपनीयता"),t("Check for updates","اپ ڈیٹ چیک کریں","अपडेट देखें"),"How to use","Home")){
    when(it){
     0->dialog("Language",listOf("System","English","اردو","हिन्दी")){i->prefs.edit().putString("lang",listOf("","en","ur","hi")[i]).apply();recreate()}
-    1->AlertDialog.Builder(this).setTitle("Privacy").setMessage("Media and recordings are processed locally. Only packs you choose are provided to WhatsApp. Google Play handles update checks. Delete packs here or clear app data to remove local projects. Copies shared elsewhere remain there.").setPositiveButton("OK",null).show()
+    1->AlertDialog.Builder(this).setTitle("Privacy").setMessage("Media and recordings are processed locally. Nothing is uploaded to a SoundSticker Pro server. Only packs you choose are handed to WhatsApp. Google Play handles update checks. Delete packs here or clear app data to remove local projects. Copies shared elsewhere remain there.").setPositiveButton("Read full policy"){_,_->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/basittv17-creat/SoundStickerPro/blob/main/PRIVACY_POLICY.md")))}.setNegativeButton("Close",null).show()
     2->updates(true)
     3->msg("Pick media, preview, save three stickers of the same type, then add the pack.")
     else->home()
