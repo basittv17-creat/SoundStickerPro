@@ -384,7 +384,18 @@ class Studio:Activity(){
  }
  fun play(f:File){
   if(!f.exists()){msg("No audio");return}
-  player?.release();player=MediaPlayer().apply{setDataSource(f.path);prepare();start()}
+  player?.release()
+  val next=MediaPlayer()
+  player=next
+  runCatching{
+   next.setDataSource(f.path)
+   next.setOnCompletionListener{completed->completed.release();if(player===completed)player=null}
+   next.prepare();next.start()
+  }.onFailure{next.release();if(player===next)player=null;msg(it.message?:"Could not play audio")}
+ }
+ fun stopAudio(){
+  player?.let{runCatching{if(it.isPlaying)it.stop()};it.release()}
+  player=null
  }
  fun pick(code:Int,type:String)=startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_MIME_TYPES,if(code==2)arrayOf("audio/*","video/*") else arrayOf(type)),code)
  override fun onActivityResult(code:Int,result:Int,data:Intent?){
