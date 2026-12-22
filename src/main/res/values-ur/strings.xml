@@ -169,4 +169,5 @@
     <string name="remove_sound_hint">آواز خراب ہے۔ تصویر رکھنے کے لیے آواز ہٹائیں۔</string>
     <string name="hidden">پوشیدہ</string>
     <string name="locked">مقفل</string>
+    <string name="busy">موجودہ کام مکمل کر کے دوبارہ اپ ڈیٹ چیک کریں۔</string>
 </resources>

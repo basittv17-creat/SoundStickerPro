@@ -5,6 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UpdateReminderPolicyTest {
+    @Test fun manualChecksRespectSkipUntilTheDownloadIsReady() {
+        assertFalse(Reminders.prompt(false,false,true))
+        assertFalse(Reminders.prompt(false,true,false))
+        assertTrue(Reminders.prompt(false,true,true))
+        assertTrue(Reminders.prompt(true,false,false))
+        assertTrue(Reminders.prompt(true,true,false))
+    }
+
     @Test fun firstRunIsImmediatelyEligible() {
         assertTrue(UpdateReminderPolicy.isDue(1_000L, 0L))
     }

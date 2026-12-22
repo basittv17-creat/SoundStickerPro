@@ -13,6 +13,7 @@ import android.view.*
 import android.widget.*
 import com.google.android.play.core.appupdate.*
 import com.google.android.play.core.install.model.*
+import com.google.android.play.core.install.InstallStateUpdatedListener
 import com.soundsticker.studio.R.string as S
 import java.io.File
 import java.util.Locale
@@ -36,6 +37,13 @@ class Studio : Activity() {
     private var job: Future<*>? = null
     private var pendingResult: Pair<Int,Intent>? = null
     private var checking = false
+    private var manualCheck = false
+    private var foreground = false
+    private var playManager: AppUpdateManager? = null
+    private val installListener = InstallStateUpdatedListener { state ->
+        if (foreground && state.installStatus() == InstallStatus.DOWNLOADED &&
+            prefs.getBoolean("onboarding_complete",false) && tutorial == null) updates(false)
+    }
     private val dialogs = mutableSetOf<Dialog>()
     private val backCallback = if (Build.VERSION.SDK_INT >= 33) android.window.OnBackInvokedCallback { back() } else null
     companion object {
@@ -92,7 +100,7 @@ class Studio : Activity() {
             return EditText(this@Studio).apply {
                 this.id = View.generateViewId()
                 heading.labelFor = this.id
-                hint = s(id)
+                hint = heading.text
                 minHeight = dp(48)
                 if (numeric) inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or
                     InputType.TYPE_NUMBER_FLAG_DECIMAL
@@ -122,6 +130,8 @@ class Studio : Activity() {
             val d = dialog(AlertDialog.Builder(this@Studio).setTitle(title)
                 .setView(ScrollView(this@Studio).apply { addView(column) })
                 .setNegativeButton(S.cancel,null).setPositiveButton(S.save,null))
+            d.setOnCancelListener { stopAudio() }
+            d.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener { stopAudio(); d.dismiss() }
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 safe { save(); d.dismiss() }
             }
@@ -245,7 +255,7 @@ class Studio : Activity() {
                 else -> home()
             }
         }
-        val step = state?.getInt("step",-1)?.takeIf { it >= 0 }
+        val step = state?.getInt("step",-1)?.takeIf { it in tourPages.indices }
         if (step != null) tour(step)
         else if (Reminders.offerTour(prefs.getBoolean("onboarding_complete",false),step)) {
             dialog(AlertDialog.Builder(this).setTitle(S.welcome).setMessage(S.tour).setCancelable(false)
@@ -265,7 +275,7 @@ class Studio : Activity() {
     }
 
     private fun menu() {
-        choose(s(S.app_name),listOf("Language · زبان · भाषा",s(S.privacy),s(S.updates),s(S.how),s(S.home))) {
+        choose(s(S.app_name),listOf(s(S.language),s(S.privacy),s(S.updates),s(S.how),s(S.home))) {
             when (it) {
                 0 -> choose(s(S.language),listOf(s(S.system),"English","اردو","हिन्दी")) { i ->
                     prefs.edit().putString("lang",listOf("","en","ur","hi")[i]).apply()
@@ -286,9 +296,10 @@ class Studio : Activity() {
         tutorial = null
     }
 
+    private val tourPages = listOf(S.step1,S.step2,S.step3,S.step4,S.step5,S.step6)
     private fun tour(i: Int) {
         tutorial = i
-        val pages = listOf(S.step1,S.step2,S.step3,S.step4,S.step5,S.step6)
+        val pages = tourPages
         val builder = AlertDialog.Builder(this).setTitle(S.how).setMessage(pages[i]).setCancelable(false)
             .setPositiveButton(if (i == pages.lastIndex) S.finish else S.next) { _,_ ->
                 if (i == pages.lastIndex) completeTour() else tour(i+1)
@@ -297,21 +308,40 @@ class Studio : Activity() {
         dialog(builder)
     }
 
+    override fun onStart() {
+        super.onStart()
+        foreground = true
+        playManager = runCatching {
+            AppUpdateManagerFactory.create(this).also { it.registerListener(installListener) }
+        }.getOrNull()
+    }
+
     override fun onResume() {
         super.onResume()
         if (prefs.getBoolean("onboarding_complete",false) && tutorial == null) updates(false)
     }
 
-    private fun updates(manual: Boolean) {
+    private fun updates(requested: Boolean) {
+        manualCheck = requested || manualCheck
         if (checking) return
         checking = true
-        fun unavailable() { checking = false; if (manual) msg(S.unavailable) }
+        fun unavailable() {
+            checking = false
+            if (manualCheck && foreground) msg(S.unavailable)
+            manualCheck = false
+        }
         runCatching {
-            val manager = AppUpdateManagerFactory.create(this)
+            val manager = playManager ?: AppUpdateManagerFactory.create(this)
             manager.appUpdateInfo.addOnCompleteListener { result ->
-                checking = false
-                if (isDestroyed || isFinishing || !manual && dialogs.any { it.isShowing }) return@addOnCompleteListener
                 if (!result.isSuccessful) { unavailable(); return@addOnCompleteListener }
+                checking = false
+                val manual = manualCheck
+                manualCheck = false
+                if (!foreground || isDestroyed || isFinishing) return@addOnCompleteListener
+                if (job != null || dialogs.any { it.isShowing }) {
+                    if (manual) msg(S.busy)
+                    return@addOnCompleteListener
+                }
                 val info = result.result
                 val downloaded = info.installStatus() == InstallStatus.DOWNLOADED
                 val key = if (downloaded) "restart_shown" else "shown"
@@ -320,7 +350,7 @@ class Studio : Activity() {
                     if (manual) msg(if (info.updateAvailability() == UpdateAvailability.UNKNOWN) S.unavailable else S.current)
                 } else if (!due && !downloaded) {
                     if (manual) msg(S.later)
-                } else if ((due || manual) && job == null) {
+                } else if (Reminders.prompt(due,downloaded,manual)) {
                     prefs.edit().putLong(key,System.currentTimeMillis()).apply()
                     dialog(AlertDialog.Builder(this).setTitle(if (downloaded) S.restart else S.available)
                         .setNegativeButton(S.skip,null).setPositiveButton(if (downloaded) S.restart else S.update) { _,_ ->
@@ -358,6 +388,9 @@ class Studio : Activity() {
     override fun onStop() {
         endRecording(false)
         stopAudio()
+        foreground = false
+        runCatching { playManager?.unregisterListener(installListener) }
+        playManager = null
         super.onStop()
     }
     override fun onDestroy() {

@@ -169,4 +169,5 @@
     <string name="remove_sound_hint">The sound is damaged. Remove it to keep the image.</string>
     <string name="hidden">Hidden</string>
     <string name="locked">Locked</string>
+    <string name="busy">Finish the current task and check for updates again.</string>
 </resources>
