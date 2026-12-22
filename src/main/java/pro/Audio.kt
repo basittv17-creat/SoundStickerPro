@@ -121,21 +121,18 @@ private fun decode(file: File, slice: Sound.Slice): Pair<ShortArray,Int> {
                             rate = hz
                             samples = ShortArray((hz.toLong()*slice.duration/1000).toInt())
                         }
-                        require(hz == rate && (!f.containsKey(MediaFormat.KEY_PCM_ENCODING) ||
-                            f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_16BIT))
+                        val encoding = if (f.containsKey(MediaFormat.KEY_PCM_ENCODING))
+                            f.getInteger(MediaFormat.KEY_PCM_ENCODING) else AudioFormat.ENCODING_PCM_16BIT
+                        if (hz != rate || (encoding != AudioFormat.ENCODING_PCM_16BIT &&
+                            encoding != AudioFormat.ENCODING_PCM_FLOAT)) throw UnsupportedMedia()
                         val out = checkNotNull(decoder.getOutputBuffer(j))
-                        out.position(info.offset); out.limit(info.offset+info.size)
-                        val pcm = out.order(ByteOrder.nativeOrder()).asShortBuffer()
-                        var at = ((info.presentationTimeUs-from)*rate/1_000_000.0).roundToInt()
-                        while (pcm.remaining() >= channels && at < samples.size) {
-                            var sum = 0
-                            repeat(channels) { sum += pcm.get() }
-                            if (at >= 0) {
-                                samples[at] = (sum/channels).toShort()
-                                length = maxOf(length,at+1)
-                            }
-                            at++
-                        }
+                        out.limit(info.offset+info.size)
+                        out.position(info.offset)
+                        val time = info.presentationTimeUs
+                        if (time !in -1_000_000L..StickerRules.MAX_SOURCE_MS*1000L) throw InvalidSound()
+                        val at = ((time-from)*rate/1_000_000.0).roundToInt()
+                        length = maxOf(length, Sound.readPcm(out.order(ByteOrder.nativeOrder()),
+                            encoding == AudioFormat.ENCODING_PCM_FLOAT,channels,at,samples))
                     }
                 } finally {
                     decoder.releaseOutputBuffer(j,false)

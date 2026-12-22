@@ -65,6 +65,23 @@ class MediaTest {
         }
     }
 
+    @Test fun floatAndIntegerPcmTrimmingPreservesSilenceAndRejectsPartialFrames() {
+        val samples = ShortArray(4)
+        val stereo = ByteBuffer.allocate(24).apply {
+            putFloat(1f); putFloat(1f)
+            putFloat(.25f); putFloat(.75f)
+            putFloat(-2f); putFloat(-1f)
+            flip()
+        }
+        assertEquals(2,Sound.readPcm(stereo,true,2,-1,samples))
+        val mono = ByteBuffer.wrap(byteArrayOf(0,7,0,8))
+        assertEquals(4,Sound.readPcm(mono,false,1,3,samples))
+        assertArrayEquals(shortArrayOf(16384,-32768,0,7),samples)
+        assertThrows(InvalidSound::class.java) { Sound.readPcm(ByteBuffer.allocate(3),false,1,0,samples) }
+        val bad = ByteBuffer.allocate(4).apply { putFloat(Float.NaN); flip() }
+        assertThrows(InvalidSound::class.java) { Sound.readPcm(bad,true,1,0,samples) }
+    }
+
     @Test fun trimsGainDelayEffectsAndSync() {
         val video = EditorLayer("v",LayerKind.VIDEO_FRAME,"clip",start=500,length=1000)
         val track = EditorLayer("s",LayerKind.AUDIO,"clip",start=30,linked="v",delay=200,volume=50)

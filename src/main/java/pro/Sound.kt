@@ -35,6 +35,30 @@ object Sound {
         return minOf(slice.duration,available-track.start).also { require(it > 0) }
     }
 
+    /** Downmix only complete interleaved frames. Negative offsets are decoder preroll. */
+    fun readPcm(data: ByteBuffer, floating: Boolean, channels: Int, first: Int, output: ShortArray): Int {
+        val bytesPerFrame = (if (floating) 4 else 2) * channels
+        if (channels !in 1..8 || data.remaining() % bytesPerFrame != 0) throw InvalidSound()
+        val count = data.remaining() / bytesPerFrame
+        if (first >= output.size || first.toLong() + count <= 0) return 0
+        val discard = if (first < 0) -first else 0
+        data.position(data.position() + discard * bytesPerFrame)
+        val end = minOf(output.size.toLong(), first.toLong()+count).toInt()
+        for (i in maxOf(0,first) until end) {
+            if (i % 4096 == 0) checkpoint()
+            var sum = 0
+            repeat(channels) {
+                sum += if (floating) {
+                    val value = data.float
+                    if (!value.isFinite()) throw InvalidSound()
+                    (value.coerceIn(-1f,1f)*32768).roundToInt().coerceIn(-32768,32767)
+                } else data.short.toInt()
+            }
+            output[i] = (sum/channels).toShort()
+        }
+        return end
+    }
+
     fun mix(output: IntArray, pcm: ShortArray, rate: Int, l: EditorLayer, slice: Slice): Int {
         require(pcm.isNotEmpty() && rate in 8000..192000 && output.size == MAX_SAMPLES)
         val step = rate.toDouble()/RATE * when (l.effect) {
