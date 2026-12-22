@@ -14,33 +14,26 @@ Native Android sticker editor for creating and organizing visual stickers with o
 - Native Android home screen and basic editor navigation.
 - Video frame extraction and animated WebP generation prototype.
 - Audio decode/encode pipeline using Android codecs and Ogg/Opus muxing.
-- Local sticker pack storage and ContentProvider integration scaffold.
+- Local sticker pack storage and ContentProvider integration.
 - Import through Android's Storage Access Framework.
-- Optional Play In-App Updates check, with a five-day reminder interval.
+- Optional Google Play in-app update check, with a five-day reminder interval.
 - Vector-drawable launcher artwork.
 - English, Urdu and Hindi language selection scaffolding.
-
-## Important compatibility notes
-WhatsApp sound-sticker support depends on the current WhatsApp app version and its published third-party sticker integration contract. Do not assume that a pack is compatible solely because its files are WebP and Opus. Validate the exact ContentProvider columns, asset URI format, metadata and sound naming against the current official WhatsApp sample before release.
-
-The app does not read WhatsApp's private storage or databases. Users must explicitly select files they can access.
+- Unit tests for pack identifiers, sticker counts and sound/sticker file names.
+- GitHub Actions source verification workflow.
 
 ## Build prerequisites
 - JDK 17
 - Android SDK Platform 36
-- Android Gradle Plugin 8.10.1 / compatible Gradle 8.11+
-- Android NDK only if/when native C++ modules are added
+- Android Gradle Plugin 8.10.1
+- Gradle 8.11.1
 
-## Release gate
-Do not publish or distribute a release until:
-1. Kotlin compilation and Android lint pass.
-2. Real-device tests pass on supported Android versions.
-3. Video, audio, static WebP and animated WebP outputs are validated with independent decoders.
-4. WhatsApp and WhatsApp Business integration is verified against their current official contract.
-5. Privacy policy, store listing, data safety declarations and signing configuration are complete.
-6. The complete source is committed to `main`.
+## Important compatibility notes
+WhatsApp sound stickers require a compatible WhatsApp Android version and valid media files. Sound files must be Ogg Opus (.opus) or AAC in MP4 (.m4a), at most 10 seconds and 256 KB. The official ContentProvider contract includes the optional `sticker_sound_file_name` column and serves the sound from the same `stickers_asset/<pack>/<filename>` route as the sticker image.
 
-APK/AAB generation is intentionally not part of the source-push workflow. Create release artifacts only after the release gate is satisfied.
+The app does not read WhatsApp's private storage or databases. Users must explicitly select files they can access. WhatsApp Business compatibility must be tested separately.
 
-## Privacy
-Media selection uses Android's system document picker. Selected media is processed locally by the current implementation. Microphone access is requested only for voice recording. The INTERNET permission is present for user-initiated online/update functionality; it does not grant access to WhatsApp private data.
+## Privacy and release
+See [Privacy Policy](PRIVACY_POLICY.md) and [Google Play release checklist](STORE_RELEASE_CHECKLIST.md).
+
+The project is not yet certified as release-ready. The GitHub workflow runs source checks only; it does not create an APK or AAB. Do not publish until all release checklist items are verified on real devices and the current WhatsApp integration is tested end-to-end.

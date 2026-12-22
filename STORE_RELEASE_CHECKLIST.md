@@ -1,0 +1,42 @@
+# SoundSticker Pro — Google Play release checklist
+
+This checklist is a release gate, not a claim that the app is already approved.
+
+## Engineering
+- [ ] Run unit tests, Android lint and Kotlin compilation successfully.
+- [ ] Build a signed Android App Bundle (AAB) for Play Console only after source is complete and committed to main.
+- [ ] Confirm target SDK against the current Play Console policy on submission day.
+- [ ] Verify all bundled native libraries support 16 KB memory page sizes if native libraries are added.
+- [ ] Test install, upgrade, uninstall and data retention on real devices.
+- [ ] Test low-memory, low-storage, interrupted conversion and unsupported codec cases.
+- [ ] Verify output WebP files with an independent decoder.
+- [ ] Verify Ogg Opus container, Opus stream, duration, file size and continuous timestamps.
+- [ ] Verify WhatsApp import on supported WhatsApp Android versions and test WhatsApp Business separately.
+- [ ] Verify the application ID and signing key; keep the signing key private and backed up.
+
+## Google Play listing
+- [ ] Store listing title, short description and full description.
+- [ ] 512 × 512 store icon generated from the vector source.
+- [ ] Feature graphic and phone screenshots.
+- [ ] Public privacy policy URL.
+- [ ] Accurate Data safety form and permissions declarations.
+- [ ] Content rating questionnaire.
+- [ ] Target audience and Families declarations, if applicable.
+- [ ] Ads declaration.
+- [ ] App access instructions if any functionality is restricted.
+- [ ] App category and contact email.
+- [ ] Internal/closed testing and pre-launch report review.
+
+## WhatsApp compatibility
+- [ ] Confirm the current official sticker ContentProvider contract.
+- [ ] Confirm sticker pack identifiers and metadata.
+- [ ] Confirm tray icon dimensions and sticker pack counts.
+- [ ] Confirm animated/static pack separation.
+- [ ] Confirm sound column name and sound asset URI.
+- [ ] Confirm each sound is Ogg Opus (.opus) or AAC in MP4 (.m4a), no longer than 10 seconds and no larger than 256 KB.
+- [ ] Confirm the entire pack is accepted by WhatsApp, not just that the intent opens.
+
+## Release discipline
+- Do not create or distribute a release APK/AAB until the source, tests and integration checks above are complete.
+- Do not claim Play Store approval until Google has approved the submitted release.
+- Keep the repository source and release tag aligned.
