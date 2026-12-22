@@ -48,6 +48,18 @@ class EditorRuntimeTest {
         }
     }
 
+    @Test fun providerAdvertisesOfficialCursorAndAssetTypes() {
+        val authority = context.packageName + ".packs"
+        fun type(path: String) = context.contentResolver.getType(android.net.Uri.parse("content://$authority/$path"))
+        assertEquals("vnd.android.cursor.dir/vnd.$authority.metadata",type("metadata"))
+        assertEquals("vnd.android.cursor.item/vnd.$authority.metadata",type("metadata/a1"))
+        assertEquals("vnd.android.cursor.dir/vnd.$authority.stickers",type("stickers/a1"))
+        for ((name,mime) in mapOf("1.webp" to "image/webp","tray.png" to "image/png",
+            "1.opus" to "audio/ogg","1.m4a" to "audio/mp4")) {
+            assertEquals(mime,type("stickers_asset/a1/$name"))
+        }
+    }
+
     @Test fun nativeHomeHasMediaAndProjectActions() {
         fun titles(v: View): List<String> = when (v) {
             is Button -> listOf(v.text.toString())

@@ -163,6 +163,8 @@ class Packs : ContentProvider() {
                 "sticker_accessibility_text","sticker_sound_file_name")).apply {
                 packs.singleOrNull()?.items()?.forEach { file ->
                     val metadata = StickerMetadataStore.checked(file)
+                    // Android clients before 2.26.48.10 ignore this optional column.
+                    // Returning a filename cannot guarantee Business support or playback.
                     val voice = file.voice()
                     addRow(arrayOf(file.name,metadata.tags().joinToString(","),metadata.accessibilityText,
                         voice?.name.orEmpty()))
@@ -196,7 +198,7 @@ class Packs : ContentProvider() {
         val parts = parts(uri)
         return when (parts.first()) {
             "metadata" -> "vnd.android.cursor." + (if (parts.size == 1) "dir" else "item") +
-                ".vnd.${uri.authority}.metadata"
+                "/vnd.${uri.authority}.metadata"
             "stickers" -> "vnd.android.cursor.dir/vnd.${uri.authority}.stickers"
             else -> when (parts.last().substringAfterLast('.').lowercase()) {
                 "opus" -> "audio/ogg"
