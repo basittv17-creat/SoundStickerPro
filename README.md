@@ -47,7 +47,13 @@ WhatsApp sound stickers require a compatible WhatsApp Android version and valid 
 
 The app does not read WhatsApp's private storage or databases. Users must explicitly select files they can access. Gallery export and sharing happen only after the user taps the relevant action. WhatsApp Business compatibility must be tested separately.
 
+## Master command and CI
+
+- Complete Codex implementation brief: [MASTER_COMMAND_AND_CI.md](MASTER_COMMAND_AND_CI.md).
+- GitHub Actions workflow: **Master Command CI** (source tests, Kotlin compilation and Android lint).
+- The completion workflow intentionally does not package APK/AAB files. Release packaging remains gated until source is complete, pushed to `main`, and CI passes.
+
 ## Privacy and release
 See [Privacy Policy](PRIVACY_POLICY.md) and [Google Play release checklist](STORE_RELEASE_CHECKLIST.md).
 
-The project is not yet certified as release-ready. The GitHub workflow runs source checks only; it does not create an APK or AAB. The project editor currently provides basic compositing and transform controls, not a full professional timeline editor. Audio/video codec availability varies by Android device and requires real-device validation. Do not publish until these limitations are resolved, all release checklist items are verified on real devices, and current WhatsApp sound-sticker integration is tested end-to-end.
+The project is not yet certified as release-ready. The Master Command CI workflow runs source tests, Kotlin compilation and Android lint only; it does not create an APK or AAB. The project editor currently provides basic compositing and transform controls, not a full professional timeline editor. Audio/video codec availability varies by Android device and requires real-device validation. Do not publish until these limitations are resolved, all release checklist items are verified on real devices, and current WhatsApp sound-sticker integration is tested end-to-end.
