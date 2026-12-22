@@ -1,0 +1,23 @@
+package pro
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class UiTextTest {
+    @Test fun translatesCoreControlsToPakistaniUrduAndHindi() {
+        assertEquals("رازداری کی پالیسی", UiText.translate("Privacy policy", "ur"))
+        assertEquals("गोपनीयता नीति", UiText.translate("Privacy policy", "hi"))
+        assertEquals("تبدیلیاں خودکار طور پر محفوظ ہو جاتی ہیں", UiText.translate("Changes are saved automatically", "ur"))
+        assertEquals("सभी बदलाव अपने आप सेव होते हैं", UiText.translate("Changes are saved automatically", "hi"))
+    }
+
+    @Test fun preservesUserSuppliedDynamicTextAndEnglish() {
+        assertEquals("My custom pack", UiText.translate("My custom pack", "ur"))
+        assertEquals("Privacy policy", UiText.translate("Privacy policy", "en"))
+    }
+
+    @Test fun translatesDynamicProjectLabelsWithoutChangingProjectNames() {
+        assertEquals("نام تبدیل کریں · My project", UiText.translate("Rename · My project", "ur"))
+        assertEquals("हटाएँ · My project", UiText.translate("Delete · My project", "hi"))
+    }
+}

@@ -36,15 +36,16 @@ class Studio:Activity(){
   if(lang.isNotEmpty())c.setLocale(java.util.Locale.forLanguageTag(lang))
   super.attachBaseContext(base.createConfigurationContext(c))
  }
- fun msg(s:String)=Toast.makeText(this,s,Toast.LENGTH_LONG).show()
+ fun ui(s:String)=UiText.translate(s,resources.configuration.locales[0].language)
+ fun msg(s:String)=Toast.makeText(this,ui(s),Toast.LENGTH_LONG).show()
  fun dialog(title:String,options:List<String>,action:(Int)->Unit){
-  AlertDialog.Builder(this).setTitle(title).setItems(options.toTypedArray()){_,i->action(i)}.show()
+  AlertDialog.Builder(this).setTitle(ui(title)).setItems(options.map(::ui).toTypedArray()){_,i->action(i)}.show()
  }
  fun label(s:String,size:Float=16f)=TextView(this).apply{
-  text=s;textSize=size;setTextColor(0xff241943.toInt());setPadding(0,dp(12),0,dp(8));body.addView(this)
+  text=ui(s);textSize=size;setTextColor(0xff241943.toInt());setPadding(0,dp(12),0,dp(8));body.addView(this)
  }
  fun button(s:String,run:()->Unit)=Button(this).apply{
-  text=s;isAllCaps=false;textSize=16f;setTextColor(Color.WHITE)
+  text=ui(s);isAllCaps=false;textSize=16f;setTextColor(Color.WHITE)
   background=GradientDrawable().apply{setColor(0xff5626d9.toInt());cornerRadius=dp(16).toFloat()}
   body.addView(this,LinearLayout.LayoutParams(-1,dp(54)).apply{topMargin=dp(10)})
   setOnClickListener{if(!busy)runCatching{run()}.onFailure{msg(it.message?:"Unavailable")}}
@@ -67,7 +68,7 @@ class Studio:Activity(){
   dialog("SoundSticker Pro",listOf("Language · زبان · भाषा",t("Privacy policy","رازداری","गोपनीयता"),t("Check for updates","اپ ڈیٹ چیک کریں","अपडेट देखें"),"How to use","Home")){
    when(it){
     0->dialog("Language",listOf("System","English","اردو","हिन्दी")){i->prefs.edit().putString("lang",listOf("","en","ur","hi")[i]).apply();recreate()}
-    1->AlertDialog.Builder(this).setTitle("Privacy").setMessage("Media and recordings are processed locally. Nothing is uploaded to a SoundSticker Pro server. Only packs you choose are handed to WhatsApp. Google Play handles update checks. Delete packs here or clear app data to remove local projects. Copies shared elsewhere remain there.").setPositiveButton("Read full policy"){_,_->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/basittv17-creat/SoundStickerPro/blob/main/PRIVACY_POLICY.md")))}.setNegativeButton("Close",null).show()
+    1->AlertDialog.Builder(this).setTitle(ui("Privacy")).setMessage(ui("Media and recordings are processed locally. Nothing is uploaded to a SoundSticker Pro server. Only packs you choose are handed to WhatsApp. Google Play handles update checks. Delete packs here or clear app data to remove local projects. Copies shared elsewhere remain there.")).setPositiveButton(ui("Read full policy")){_,_->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/basittv17-creat/SoundStickerPro/blob/main/PRIVACY_POLICY.md")))}.setNegativeButton(ui("Close"),null).show()
     2->updates(true)
     3->showTutorial(false)
     else->home()
@@ -75,9 +76,9 @@ class Studio:Activity(){
   }
  }
  fun showOnboardingChoice(){
-  AlertDialog.Builder(this).setTitle("Welcome to SoundSticker Pro")
-   .setMessage("Would you like a quick guided tour of sticker editing, sound, projects and WhatsApp packs?")
-   .setPositiveButton("Learn now"){_,_->showTutorial(true)}
+  AlertDialog.Builder(this).setTitle(ui("Welcome to SoundSticker Pro"))
+   .setMessage(ui("Would you like a quick guided tour of sticker editing, sound, projects and WhatsApp packs?"))
+   .setPositiveButton(ui("Learn now")){_,_->showTutorial(true)}
    .setNegativeButton("Skip"){_,_->prefs.edit().putBoolean("onboarding_complete",true).apply()}
    .show()
  }
@@ -91,7 +92,7 @@ class Studio:Activity(){
    t("Step 6 of 6 · Add to WhatsApp\nOpen My Packs, choose your pack and tap Add to WhatsApp. You can also export an individual sticker to your gallery or share its image.","مرحلہ 6 از 6 · اپنا پیک WhatsApp میں شامل کریں۔","चरण 6/6 · अपना पैक WhatsApp में जोड़ें۔")
   )
   val index=step.coerceIn(0,pages.lastIndex)
-  val builder=AlertDialog.Builder(this).setTitle("How to use SoundSticker Pro")
+  val builder=AlertDialog.Builder(this).setTitle(ui("How to use SoundSticker Pro"))
    .setMessage(pages[index])
    .setPositiveButton(if(index==pages.lastIndex)"Finish" else "Next"){_,_->
     if(index==pages.lastIndex)prefs.edit().putBoolean("onboarding_complete",true).apply()
@@ -112,7 +113,7 @@ class Studio:Activity(){
    if(info.installStatus()==InstallStatus.DOWNLOADED){
     if(manual||due()){
      prefs.edit().putLong("shown",System.currentTimeMillis()).apply()
-     AlertDialog.Builder(this).setMessage("Restart to finish update?").setPositiveButton("Restart"){_,_->manager.completeUpdate()}.setNegativeButton("Skip",null).show()
+     AlertDialog.Builder(this).setMessage(ui("Restart to finish update?")).setPositiveButton(ui("Restart")){_,_->manager.completeUpdate()}.setNegativeButton(ui("Skip"),null).show()
     }
    }else if(info.updateAvailability()==UpdateAvailability.UPDATE_AVAILABLE && (manual||due())){
     prefs.edit().putLong("shown",System.currentTimeMillis()).apply()
@@ -329,7 +330,7 @@ class Studio:Activity(){
   }){projectId->openProject(projectId)}
  }
  fun addProjectText(id:String){
-  val input=EditText(this).apply{hint="Enter text or emoji"}
+  val input=EditText(this).apply{hint=ui("Enter text or emoji")}
   AlertDialog.Builder(this).setTitle(t("New text layer","نئی ٹیکسٹ لیئر","नई टेक्स्ट लेयर")).setView(input).setNegativeButton(t("Cancel","منسوخ","रद्द करें"),null).setPositiveButton(t("Add","شامل کریں","जोड़ें")){_,_->
    val p=projectRepo.load(id)?:return@setPositiveButton
    if(p.layers.size>=100){msg("A project can contain at most 100 layers");return@setPositiveButton}
@@ -488,9 +489,9 @@ class Studio:Activity(){
   val emoji=EditText(this).apply{hint="Emoji (for example 😊🔥)";setText(current.emoji);maxLines=1}
   val description=EditText(this).apply{hint="Accessibility description";setText(current.accessibilityText);maxLines=2}
   fields.addView(emoji);fields.addView(description)
-  AlertDialog.Builder(this).setTitle("Sticker details").setView(fields)
-   .setNegativeButton("Cancel",null)
-   .setPositiveButton("Save"){_,_->runCatching{
+  AlertDialog.Builder(this).setTitle(ui("Sticker details")).setView(fields)
+   .setNegativeButton(ui("Cancel"),null)
+   .setPositiveButton(ui("Save")){_,_->runCatching{
     StickerMetadataStore.write(sticker,StickerMetadata(emoji.text.toString(),description.text.toString()))
     File(dir,"title").setLastModified(System.currentTimeMillis())
     pack(dir)
@@ -527,10 +528,10 @@ class Studio:Activity(){
    }else msg("Saved to Pictures/SoundSticker Pro")
   }
  }
- fun confirm(f:()->Unit){AlertDialog.Builder(this).setMessage("Delete permanently?").setNegativeButton("Cancel",null).setPositiveButton("Delete"){_,_->f()}.show()}
+ fun confirm(f:()->Unit){AlertDialog.Builder(this).setMessage(ui("Delete permanently?")).setNegativeButton(ui("Cancel"),null).setPositiveButton(ui("Delete")){_,_->f()}.show()}
  fun name(f:(String)->Unit){
   val input=EditText(this)
-  AlertDialog.Builder(this).setTitle("Pack name").setView(input).setPositiveButton("Save"){_,_->input.text.toString().trim().take(100).ifBlank{"My stickers"}.let(f)}.show()
+  AlertDialog.Builder(this).setTitle(ui("Pack name")).setView(input).setPositiveButton(ui("Save")){_,_->input.text.toString().trim().take(100).ifBlank{"My stickers"}.let(f)}.show()
  }
  fun show(iv:ImageView,f:File){
   val drawable=ImageDecoder.decodeDrawable(ImageDecoder.createSource(f))
@@ -731,7 +732,7 @@ class Studio:Activity(){
    else runCatching{
     val file=File(cacheDir,"voice.m4a")
     recorder=MediaRecorder().also{r->r.setAudioSource(MediaRecorder.AudioSource.MIC);r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);r.setOutputFile(file.path);r.setMaxDuration(10000);r.setOnInfoListener{_,_,_->stopRecording();record.text="Record voice"};r.prepare();r.start()}
-    record.text="Stop recording"
+    record.text=ui("Stop recording")
    }.onFailure{msg(it.toString())}
   }
   fun render(save:Boolean,asProject:Boolean=false){
