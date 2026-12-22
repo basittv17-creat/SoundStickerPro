@@ -104,11 +104,12 @@ class Packs : ContentProvider() {
                 ).apply {
                     dir.items().forEach { sticker ->
                         val sound = sticker.sound()
+                        val metadata = StickerMetadataStore.read(sticker)
                         addRow(
                             arrayOf<Any>(
                                 sticker.name,
-                                "😊",
-                                "Sound sticker",
+                                metadata.emoji,
+                                metadata.accessibilityText,
                                 if (
                                     sound.isFile &&
                                     StickerRules.isSupportedSoundFileName(sound.name) &&
