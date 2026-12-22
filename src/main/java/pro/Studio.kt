@@ -229,6 +229,11 @@ class Studio:Activity(){
    }
    button("Move up"){if(index>0){val now=projectRepo.load(id)!!;val list=now.layers.toMutableList();java.util.Collections.swap(list,index,index-1);projectRepo.updateLayers(id,list);layerManager(id)}}
    button("Move down"){if(index<p.layers.lastIndex){val now=projectRepo.load(id)!!;val list=now.layers.toMutableList();java.util.Collections.swap(list,index,index+1);projectRepo.updateLayers(id,list);layerManager(id)}}
+   button("Scale up"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(scale=(it.scale*1.15f).coerceAtMost(10f))else it});layerManager(id)}
+   button("Scale down"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(scale=(it.scale/1.15f).coerceAtLeast(.05f))else it});layerManager(id)}
+   button("Rotate 15°"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(rotation=(it.rotation+15f)%360f)else it});layerManager(id)}
+   button("Reset transform"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(x=.5f,y=.5f,scale=1f,rotation=0f)else it});layerManager(id)}
+   button(if(layer.locked)"Unlock layer" else "Lock layer"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(locked=!it.locked)else it});layerManager(id)}
    if(layer.kind==LayerKind.TEXT)button("Edit text"){
     val input=EditText(this).apply{setText(layer.text)}
     AlertDialog.Builder(this).setTitle("Edit text layer").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(text=input.text.toString().take(300))else it});layerManager(id)}.show()
@@ -280,7 +285,7 @@ class Studio:Activity(){
   val uri=data?.data?:return
   if(uri.scheme!="content" && uri.scheme!="file"){msg("Unsupported media source");return}
   val mime=contentResolver.getType(uri).orEmpty()
-  val video=mime.startsWith("video/")
+  val video=mime.startsWith("video/") || uri.lastPathSegment.orEmpty().substringAfterLast(".", "").lowercase() in setOf("mp4","mov","mkv","webm","3gp")
   val limit=when {
    code==2 -> 32L*1024*1024
    video -> 512L*1024*1024
