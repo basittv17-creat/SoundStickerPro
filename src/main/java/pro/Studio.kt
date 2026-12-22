@@ -50,7 +50,14 @@ class Studio:Activity(){
   body.addView(this,LinearLayout.LayoutParams(-1,dp(54)).apply{topMargin=dp(10)})
   setOnClickListener{if(!busy)runCatching{run()}.onFailure{msg(it.message?:"Unavailable")}}
  }
- fun clear(){player?.release();player=null;body.removeAllViews();preview=null}
+ fun clear(){
+  stopRecording()
+  stopAudio()
+  (preview?.drawable as? Animatable)?.stop()
+  preview?.setImageDrawable(null)
+  body.removeAllViews()
+  preview=null
+ }
  override fun onCreate(b:Bundle?){
   super.onCreate(b)
   val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(0xfff6f4ff.toInt())}
@@ -549,8 +556,13 @@ class Studio:Activity(){
   }.onFailure{next.release();if(player===next)player=null;msg(it.message?:"Could not play audio")}
  }
  fun stopAudio(){
-  player?.let{runCatching{if(it.isPlaying)it.stop()};it.release()}
+  val active=player
   player=null
+  active?.let{
+   runCatching{if(it.isPlaying)it.stop()}
+   runCatching{it.reset()}
+   runCatching{it.release()}
+  }
  }
  fun pick(code:Int,type:String)=startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_MIME_TYPES,if(code==2)arrayOf("audio/*","video/*") else arrayOf(type)),code)
  override fun onActivityResult(code:Int,result:Int,data:Intent?){
@@ -843,8 +855,16 @@ class Studio:Activity(){
    else msg("Microphone permission is needed only to record your voice.")
   }
  }
- override fun onStop(){stopRecording();player?.release();player=null;super.onStop()}
+ override fun onStop(){
+  stopRecording()
+  stopAudio()
+  (preview?.drawable as? Animatable)?.stop()
+  super.onStop()
+ }
  override fun onDestroy(){
+  stopRecording()
+  stopAudio()
+  (preview?.drawable as? Animatable)?.stop()
   workerThread?.interrupt()
   processingDialog?.let{if(it.isShowing)it.dismiss()}
   processingDialog=null

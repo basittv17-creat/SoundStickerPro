@@ -85,3 +85,5 @@ The source-level animated WebP parser tests cover frame geometry, timing, blend/
 The app's menu accessibility label, onboarding navigation controls, tutorial text rendering, project position fields, sticker metadata prompts, caption field and empty pack-name fallback now use the selected Urdu/Hindi language as well as English. The central UiText dictionary remains a transitional coverage layer; remaining strings and RTL layout still require a full screen-by-screen localization audit.
 
 Animated-editor mode is now selected from bounded RIFF/WebP inspection rather than relying solely on the Android drawable class. An animated non-WebP import is rejected, and devices that cannot produce an animated WebP preview receive a clear error rather than an apparently static preview paired with animated export.
+
+Media lifecycle cleanup now stops any active voice recording and audio playback when the screen changes, the activity stops or it is destroyed, and stops an animated image drawable before detaching its view. Player reset/release failures are contained so cleanup can continue.
