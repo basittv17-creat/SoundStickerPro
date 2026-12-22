@@ -11,6 +11,25 @@ import java.io.IOException
 
 class StorageGuardTest {
     @Test
+    fun truncatedSourceDoesNotReplaceExistingMedia() {
+        val folder = createTempDir(prefix = "storage-truncated-")
+        try {
+            val destination = File(folder, "media")
+            destination.writeText("previous")
+            try {
+                StorageGuard.copy(ByteArrayInputStream(ByteArray(4)), destination,
+                    maxBytes = 16L, reserveBytes = 0L, expectedBytes = 8L)
+                throw AssertionError("Truncated source must fail")
+            } catch (_: IOException) {
+                assertEquals("previous", destination.readText())
+                assertTrue(folder.listFiles().orEmpty().none { it.extension == "part" })
+            }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
     fun stalledStreamPreservesExistingDestination() {
         val folder = createTempDir(prefix = "storage-stalled-")
         try {
