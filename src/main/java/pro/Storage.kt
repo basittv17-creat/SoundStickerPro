@@ -70,7 +70,8 @@ object PackStore {
         }.forEach { it.deleteRecursively() }
         entries.filter { it.name.startsWith(".old-") }.forEach { old ->
             val id = old.name.removePrefix(".old-")
-            if (StickerRules.isValidPackIdentifier(id)) {
+            if (StickerRules.isValidPackIdentifier(id) && old.isDirectory &&
+                old.canonicalFile == File(root.canonicalFile,old.name)) {
                 val pack = root.child(id)
                 if (!pack.exists()) check(old.renameTo(pack)) else check(old.deleteRecursively())
             }
@@ -100,7 +101,7 @@ object PackStore {
                     checkpoint()
                     require(entry.isFile && entry.canonicalFile == File(target.canonicalFile, entry.name))
                     require(entry.length() <= StickerRules.MAX_ANIMATED_WEBP_BYTES)
-                    entry.copyTo(File(stage, entry.name))
+                    StorageGuard.copyFile(entry, File(stage, entry.name), StickerRules.MAX_ANIMATED_WEBP_BYTES)
                 }
             }
             val title = stage.child("title")
@@ -112,6 +113,7 @@ object PackStore {
             require(stage.items().size <= StickerRules.MAX_STICKERS_PER_PACK)
             val version = stage.child("version")
             val last = if (version.isFile) version.readText().toLong() else target.child("title").lastModified()
+            require(last in 0 until Long.MAX_VALUE)
             version.writeText(maxOf(last + 1, System.currentTimeMillis()).toString())
             checkpoint()
             if (!creating) check(target.renameTo(old))
