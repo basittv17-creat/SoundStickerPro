@@ -142,3 +142,70 @@ fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
  require(dest.length() in 1L..StickerRules.MAX_SOUND_BYTES)
  require(StickerAssetInspector.opusDurationMs(dest)?.let{it in 1L..StickerRules.MAX_SOUND_DURATION_MS}==true){"Encoder did not produce a valid Ogg Opus sound"}
 }
+
+/** Encodes every supplied animation frame with its original display duration. */
+fun animateFrameSequence(durationsMs: List<Int>, frame: (Int) -> Bitmap): ByteArray {
+    require(durationsMs.size in 2..1250) { "Animation must contain between 2 and 1250 frames" }
+    require(durationsMs.all { it >= StickerRules.MIN_ANIMATION_FRAME_DURATION_MS }) {
+        "Animation contains a frame that is too short"
+    }
+    val totalDuration = durationsMs.sumOf { it.toLong() }
+    require(totalDuration in 1L..StickerRules.MAX_ANIMATION_DURATION_MS) {
+        "Animation must be no longer than 10 seconds"
+    }
+
+    for (quality in listOf(82, 68, 54, 40, 26, 12)) {
+        ProcessingCancellation.ensureActive()
+        val out = ByteArrayOutputStream()
+        out.write("WEBP".toByteArray())
+        out.chunk("VP8X", byteArrayOf(2, 0, 0, 0, -1, 1, 0, -1, 1, 0))
+        out.chunk("ANIM", ByteArray(6))
+
+        for (index in durationsMs.indices) {
+            ProcessingCancellation.ensureActive()
+            val bitmap = frame(index)
+            require(bitmap.width == 512 && bitmap.height == 512) {
+                "Every exported animation frame must be 512 × 512"
+            }
+            val data = try { bitmap.webp(quality) } finally { bitmap.recycle() }
+            val payload = ByteArrayOutputStream()
+            payload.num(0, 6)
+            payload.num(511, 3)
+            payload.num(511, 3)
+            payload.num(durationsMs[index], 3)
+            payload.write(2)
+
+            var position = 12
+            while (position + 8 <= data.size) {
+                val size = ByteBuffer.wrap(data, position + 4, 4)
+                    .order(ByteOrder.LITTLE_ENDIAN).int
+                require(size >= 0 && position.toLong() + 8L + size <= data.size.toLong()) {
+                    "Encoded WebP frame contains an invalid chunk"
+                }
+                val chunkId = String(data, position, 4, StandardCharsets.US_ASCII)
+                val chunkSize = 8 + size + (size and 1)
+                if (chunkId in listOf("VP8 ", "VP8L", "ALPH")) {
+                    payload.write(data, position, chunkSize)
+                }
+                position += chunkSize
+            }
+            require(position == data.size) { "Encoded WebP frame is incomplete" }
+            out.chunk("ANMF", payload.toByteArray())
+            if (out.size() > StickerRules.MAX_ANIMATED_WEBP_BYTES - 8) break
+        }
+
+        if (out.size() <= StickerRules.MAX_ANIMATED_WEBP_BYTES - 8) {
+            val result = ByteArrayOutputStream().apply {
+                chunk("RIFF", out.toByteArray())
+            }.toByteArray()
+            if (StickerAssetInspector.isValidStickerFile(
+                    File.createTempFile("soundsticker-frame-sequence", ".webp").apply { writeBytes(result) },
+                    true
+                )
+            ) {
+                return result
+            }
+        }
+    }
+    error("This animation is too large to fit WhatsApp's WebP sticker limits. Try fewer frames or a shorter clip.")
+}

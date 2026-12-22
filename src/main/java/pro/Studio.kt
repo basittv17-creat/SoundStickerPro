@@ -761,7 +761,11 @@ class Studio:Activity(){
      try{m.setDataSource(f.path);out.writeBytes(animate(ms){i->draw(m.getScaledFrameAtTime((from+i)*1000L,MediaMetadataRetriever.OPTION_CLOSEST,512,512)!!)})}finally{m.release()}
     }else if(animated){
      AnimatedWebpFrameSequence(f).use{sequence->
-      out.writeBytes(animate(ms){i->draw(sequence.frameAt(i))})
+      val durations=sequence.document.frames.map{it.durationMs}
+      val frameStarts=durations.runningFold(0){time,duration->time+duration}.dropLast(1)
+      out.writeBytes(animateFrameSequence(durations){index->
+       draw(sequence.frameAt(frameStarts[index]))
+      })
      }
      require(StickerRules.isValidStickerFile(out,true)){"Edited animation does not meet WhatsApp WebP limits"}
     }else{
