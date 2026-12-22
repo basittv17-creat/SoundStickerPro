@@ -123,10 +123,12 @@ class Studio:Activity(){
     val folder=File(File(filesDir,"projects"),p.id)
     val media=File(folder,"media").apply{mkdirs()}
     val suffix=if(source.name=="clip")".mp4" else if(source.name=="photo")".webp" else "."+source.extension
+    require(media.usableSpace>source.length()+2L*1024*1024){"Not enough free storage for this project"}
     val copy=File(media,"source"+suffix)
     source.copyTo(copy,true)
     val layers=mutableListOf(EditorLayer("media",if(source.name=="clip")LayerKind.VIDEO_FRAME else LayerKind.IMAGE,copy.absolutePath))
     snd?.takeIf{it.isFile}?.let{sound->
+     require(media.usableSpace>sound.length()+2L*1024*1024){"Not enough free storage for project audio"}
      val audio=File(media,"voice."+if(sound.extension.isBlank())"m4a" else sound.extension)
      sound.copyTo(audio,true);layers+=EditorLayer("audio",LayerKind.AUDIO,audio.absolutePath)
     }
@@ -164,11 +166,12 @@ class Studio:Activity(){
   val ext=file.extension.ifBlank{"m4a"}
   val dest=File(media,"voice_"+System.currentTimeMillis()+"."+ext)
   runCatching{
+   require(media.usableSpace>file.length()+2L*1024*1024){"Not enough free storage for project audio"}
    file.copyTo(dest,true)
    val layers=p.layers.filterNot{it.kind==LayerKind.AUDIO}+
     EditorLayer("audio_"+System.currentTimeMillis(),LayerKind.AUDIO,dest.absolutePath)
    projectRepo.updateLayers(id,layers);openProject(id)
-  }.onFailure{msg(it.message?:"Audio import failed")}
+  }.onFailure{dest.delete();msg(it.message?:"Audio import failed")}
  }
  fun exportProject(id:String,canvasView:ProjectCanvasView){
   val p=projectRepo.load(id)?:return
@@ -194,9 +197,10 @@ class Studio:Activity(){
      metadata.setDataSource(source.path)
      metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0L
     }finally{metadata.release()}
-    require(duration in 100L..StickerRules.MAX_SOUND_DURATION_MS){"Project audio must be 0.1 to 10 seconds"}
-    audio(source,output.sound(),0,duration.toInt(),0,1f)
-    require(StickerRules.isValidSoundFile(output.sound(),duration)){"Generated voice sticker does not meet WhatsApp sound limits"}
+    require(duration>=100L){"Project audio is too short"}
+    val clipDuration=duration.coerceAtMost(StickerRules.MAX_SOUND_DURATION_MS)
+    audio(source,output.sound(),0,clipDuration.toInt(),0,1f)
+    require(StickerRules.isValidSoundFile(output.sound(),clipDuration)){"Generated voice sticker does not meet WhatsApp sound limits"}
    }else output.sound().delete()
    output
   }){file->saveTo(file,"a")}
@@ -206,10 +210,11 @@ class Studio:Activity(){
   val media=File(File(File(filesDir,"projects"),id),"media").apply{mkdirs()}
   val dest=File(media,"layer_"+System.currentTimeMillis()+if(video)".mp4" else ".webp")
   runCatching{
+   require(media.usableSpace>file.length()+2L*1024*1024){"Not enough free storage for this layer"}
    file.copyTo(dest,true)
    val layer=EditorLayer("layer_"+System.currentTimeMillis(),if(video)LayerKind.VIDEO_FRAME else LayerKind.IMAGE,dest.absolutePath)
    projectRepo.updateLayers(id,p.layers+layer);openProject(id)
-  }.onFailure{msg(it.message?:"Import failed")}
+  }.onFailure{dest.delete();msg(it.message?:"Import failed")}
  }
  fun addProjectText(id:String){
   val input=EditText(this).apply{hint="Enter text or emoji"}
