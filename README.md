@@ -20,7 +20,9 @@ Native Android sticker editor for creating and organizing visual stickers with o
 - Vector-drawable launcher artwork.
 - English, Urdu and Hindi language selection scaffolding.
 - Unit tests for pack identifiers, sticker counts, sound/sticker file names, offline project persistence, layer ordering and undo/redo history.
-- Offline project repository with atomic metadata writes, up to 100 layers per project and bounded 50-step undo/redo history (library layer; editor UI integration remains in progress).
+- Offline project gallery integrated into the native editor, with project creation from selected media, rename/delete, text layers, visibility toggles, layer ordering and in-session undo/redo.
+- Batch import of 3–30 legacy images into a normalized static WebP pack, with per-image size checks and generated tray icon.
+- Offline project repository with atomic metadata writes, up to 100 layers per project and bounded 50-step undo/redo history.
 - GitHub Actions source verification workflow.
 
 ## Build prerequisites
@@ -37,4 +39,4 @@ The app does not read WhatsApp's private storage or databases. Users must explic
 ## Privacy and release
 See [Privacy Policy](PRIVACY_POLICY.md) and [Google Play release checklist](STORE_RELEASE_CHECKLIST.md).
 
-The project is not yet certified as release-ready. The GitHub workflow runs source checks only; it does not create an APK or AAB. Do not publish until all release checklist items are verified on real devices and the current WhatsApp integration is tested end-to-end.
+The project is not yet certified as release-ready. The GitHub workflow runs source checks only; it does not create an APK or AAB. Project undo/redo history currently lives in memory for the active process, and the project canvas is a basic layer preview rather than a full compositing editor. Do not publish until these limitations are resolved, all release checklist items are verified on real devices, and current WhatsApp sound-sticker integration is tested end-to-end.
