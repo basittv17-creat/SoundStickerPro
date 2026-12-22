@@ -174,7 +174,10 @@ class AnimatedWebpFrameSequence(file: File) : AutoCloseable {
     private val canvasBitmap = Bitmap.createBitmap(document.width, document.height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(canvasBitmap)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val backgroundPaint = Paint().apply { color = document.backgroundColor }
+    private val backgroundPaint = Paint().apply {
+        color = document.backgroundColor
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
+    }
     private var next = 0
     private var displayed: AnimatedWebpFrameData? = null
     private var frameEnd = 0L
