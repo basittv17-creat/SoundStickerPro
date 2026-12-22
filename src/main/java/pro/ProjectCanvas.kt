@@ -140,6 +140,10 @@ class ProjectCanvasView(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!isEnabled) return false
+        // Ignore touches outside the actual sticker on initial selection.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+            (event.x < leftEdge || event.x > leftEdge + side ||
+                event.y < topEdge || event.y > topEdge + side)) return false
         val two = event.pointerCount >= 2 && event.actionMasked != MotionEvent.ACTION_POINTER_UP
         val dx = if (two) event.getX(1)-event.x else 0f
         val dy = if (two) event.getY(1)-event.y else 0f
@@ -155,7 +159,7 @@ class ProjectCanvasView(
                 before = layers
                 selectedId = hit.id
                 onSelect(hit)
-                parent.requestDisallowInterceptTouchEvent(true)
+                parent?.requestDisallowInterceptTouchEvent(true)
             }
             MotionEvent.ACTION_MOVE -> layers = layers.map { l ->
                 if (l.id != selectedId || l.locked) l else {
@@ -163,7 +167,7 @@ class ProjectCanvasView(
                     l.copy(x = (l.x+(x-lastX)/side).coerceIn(-.5f,1.5f),
                         y = (l.y+(y-lastY)/side).coerceIn(-.5f,1.5f),
                         scale = if (pinch) (l.scale*span/distance).coerceIn(.05f,10f) else l.scale,
-                        rotation = if (pinch) (l.rotation+degrees-angle)%360 else l.rotation)
+                        rotation = if (pinch) (l.rotation + ((degrees-angle+540f)%360f-180f))%360f else l.rotation)
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
@@ -187,7 +191,7 @@ class ProjectCanvasView(
     }
 
     override fun onDetachedFromWindow() {
-        bitmaps.values.forEach(Bitmap::recycle)
+        bitmaps.values.distinct().forEach { if (!it.isRecycled) it.recycle() }
         super.onDetachedFromWindow()
     }
 }
