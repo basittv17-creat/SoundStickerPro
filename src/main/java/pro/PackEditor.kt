@@ -172,7 +172,7 @@ fun Studio.pack(dir: File) {
                             StorageGuard.copyFile(file,it,StickerRules.MAX_ANIMATED_WEBP_BYTES)
                         }
                     }) { openProject(it.id) }
-                    3,4 -> gallery(file,action == 4)
+                    3,4 -> gallery(dir,file,action == 4)
                     else -> confirm {
                         work({ PackStore.edit(filesDir,dir.name) { stage ->
                             val item = stage.child(file.name)
@@ -198,7 +198,36 @@ fun Studio.pack(dir: File) {
     button(s(S.delete)+" · "+dir.displayTitle()) { confirm { work({ PackStore.delete(dir) }) { home() } } }
 }
 
-private fun Studio.gallery(sticker: File, share: Boolean) {
+private fun Studio.gallery(dir: File, sticker: File, share: Boolean) {
+    if (share) {
+        val hasSound = sticker.sound().exists() || sticker.aac().exists()
+        val voice = runCatching { sticker.voice() }.getOrNull()
+        if (hasSound) {
+            if (voice == null) {
+                msg(S.remove_sound_hint)
+                return
+            }
+            choose(s(S.share),listOf(S.whatsapp,S.business).map(::s)) { index ->
+                val pkg = if (index == 0) "com.whatsapp" else "com.whatsapp.w4b"
+                work({
+                    synchronized(PackStore) {
+                        validatePack(dir)
+                        require(sticker.parentFile == dir && sticker.isFile)
+                        validateSound(checkNotNull(sticker.voice()))
+                        dir.title()
+                    }
+                }, { msg(S.pack_invalid) }) { title ->
+                    val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").setPackage(pkg)
+                        .putExtra("sticker_pack_id",dir.name)
+                        .putExtra("sticker_pack_name",title)
+                        .putExtra("sticker_pack_authority","$packageName.packs")
+                    if (intent.resolveActivity(packageManager) == null) msg(S.wa_error)
+                    else runCatching { startActivityForResult(intent,41+index) }.onFailure { msg(S.wa_error) }
+                }
+            }
+            return
+        }
+    }
     work({
         require(sticker.isFile && sticker.length() in 1..StickerRules.MAX_ANIMATED_WEBP_BYTES)
         val values = ContentValues().apply {
