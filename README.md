@@ -97,3 +97,7 @@ The Android instrumentation suite also verifies EXIF orientation on a real JPEG 
 Urdu and Hindi coverage has been extended for remaining editor feedback, language selection, mute/audio controls, scale/rotation fields, layer types, and dynamic project/layer labels. These are still dictionary-backed translations; a complete visual RTL and wording review on device remains a release task.
 
 Canvas background color is now part of the same bounded, persisted undo/redo snapshots as layer changes. Changing the background clears the redo stack and can be undone/redone after recreating the repository, with a unit test covering the saved color history.
+
+Audio playback now uses MediaPlayer.prepareAsync() instead of blocking the UI thread. Starting a new preview safely releases the previous player; completion and error callbacks clear/release the active instance. Voice recording cleanup now resets/releases the recorder even when stop fails, and deletes missing/too-short output instead of leaving an invalid cached audio file.
+
+The voice recorder's setup failure path now releases the partially initialized MediaRecorder and deletes its incomplete output file immediately. Stop/start labels use the selected UI language, and a distinct localized error message is shown if microphone setup or recorder preparation fails.
