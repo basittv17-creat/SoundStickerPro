@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.PorterDuff
 import android.media.MediaMetadataRetriever
 import android.view.MotionEvent
 import android.view.View
@@ -32,6 +33,7 @@ class ProjectCanvasView(
     private var originalX = 0f
     private var originalY = 0f
     private var changed = false
+    private var transparentRender = false
 
     init {
         setBackgroundColor(Color.rgb(247, 245, 253))
@@ -78,14 +80,15 @@ class ProjectCanvasView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(Color.rgb(247, 245, 253))
+        if (transparentRender) canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+        else canvas.drawColor(Color.rgb(247, 245, 253))
         val side = min(width, height).toFloat().coerceAtLeast(1f) * 0.92f
         val left = (width - side) / 2f
         val top = (height - side) / 2f
         val board = RectF(left, top, left + side, top + side)
         paint.color = Color.WHITE
         paint.style = Paint.Style.FILL
-        canvas.drawRoundRect(board, 18f, 18f, paint)
+        if (!transparentRender) canvas.drawRoundRect(board, 18f, 18f, paint)
         canvas.save()
         canvas.clipRect(board)
         layers.filter { it.visible }.forEach { layer ->
@@ -130,11 +133,13 @@ class ProjectCanvasView(
             }
         }
         canvas.restore()
-        paint.color = Color.rgb(91, 54, 210)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2f
-        canvas.drawRoundRect(board, 18f, 18f, paint)
-        paint.style = Paint.Style.FILL
+        if (!transparentRender) {
+            paint.color = Color.rgb(91, 54, 210)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f
+            canvas.drawRoundRect(board, 18f, 18f, paint)
+            paint.style = Paint.Style.FILL
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -184,15 +189,21 @@ class ProjectCanvasView(
         return true
     }
 
-    fun renderToBitmap(size: Int = 512): Bitmap {
+    fun renderToBitmap(size: Int = 512, transparent: Boolean = true): Bitmap {
         require(size in 128..2048)
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
-        if (width > 0 && height > 0) {
-            canvas.scale(size.toFloat() / width, size.toFloat() / height)
-            draw(canvas)
-        } else {
-            canvas.drawColor(Color.WHITE)
+        transparentRender = transparent
+        try {
+            if (width > 0 && height > 0) {
+                canvas.scale(size.toFloat() / width, size.toFloat() / height)
+                draw(canvas)
+            } else if (!transparent) {
+                canvas.drawColor(Color.WHITE)
+            }
+        } finally {
+            transparentRender = false
+            invalidate()
         }
         return output
     }
