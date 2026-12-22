@@ -1,0 +1,178 @@
+# SoundSticker Pro — Master Command & CI
+
+**Repository:** https://github.com/basittv17-creat/SoundStickerPro  
+**Target branch:** `main`  
+**Application name:** SoundSticker Pro  
+**Application ID (preserve exactly):** `com.SoundSticker.SoundStickerPro`  
+**Android namespace:** `com.soundsticker.studio`  
+**Implementation:** Native Android / Kotlin / Android SDK / MediaCodec  
+**Current baseline:** JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1, compile/target SDK currently 36, min SDK 29.
+
+This file is the implementation brief for Codex or another repository-aware coding agent. It is not proof that the app is finished. The agent must inspect the current source and prove completion through code, tests and CI.
+
+---
+
+## 1. Mission — finish the existing app, do not restart it
+
+Work directly in this existing repository. Inspect the latest `main` branch before editing. Preserve and improve the existing working implementation, including:
+
+- Native home screen, media picker and editor flow.
+- Static and animated WebP sticker creation.
+- Audio import, voice recording, codec conversion and sound attachment.
+- Local sticker packs and WhatsApp ContentProvider integration.
+- Legacy sticker import and batch import.
+- Offline Projects Gallery, project persistence, layer model, canvas, layer manager and 50-step undo/redo.
+- First-run tutorial and the five-day Google Play in-app update reminder.
+- Language selector, privacy policy, vector launcher icon and existing tests.
+
+Do not assume that a previously quoted percentage is an exact engineering measurement. Re-audit the actual repository and turn every incomplete acceptance criterion below into working code. Do not stop after writing a plan, checklist or report. Implement the work in this run, test it, fix failures, commit it and push it to `main` when repository permissions allow.
+
+**Do not replace the project with a demo, mock-up, WebView, HTML page or a new empty application.** Do not remove working features to make the code smaller. Do not add fake buttons or controls that only display success messages.
+
+## 2. Non-negotiable technical rules
+
+1. Native Android implementation only: Kotlin and Android SDK APIs. No HTML, CSS, JavaScript, WebView-based app UI, or remote web app.
+2. Keep the exact application ID `com.SoundSticker.SoundStickerPro`. Do not change the namespace, package ID, signing identity or existing user-data paths without a documented migration and a compelling reason.
+3. Keep the app usable offline for local editing. Internet permission is for explicitly required online functions such as Google Play in-app updates; do not upload user media.
+4. Use Android Storage Access Framework for user-selected files. Never read WhatsApp private databases or private app directories.
+5. Perform image, video and audio decoding/encoding away from the UI thread. Show progress, handle cancellation where practical, and recover cleanly from low memory, low storage, unsupported codecs and malformed input.
+6. Bound image dimensions, decoded bitmap memory, frame counts, audio duration, file sizes, project layer counts and temporary storage. Avoid loading entire large videos or unbounded PCM data into memory.
+7. Close/release every `MediaCodec`, `MediaExtractor`, `MediaMuxer`, `MediaMetadataRetriever`, `MediaPlayer`, `Bitmap` and stream on success, error and cancellation paths.
+8. Use safe file names, canonical-path checks, atomic writes and rollback/cleanup for partially completed imports and exports.
+9. Preserve RTL behavior for Urdu and accessibility labels, touch targets, font scaling and screen-reader descriptions.
+10. No secrets, signing keys, passwords, tokens or private credentials in source control. Never force-push or rewrite shared history.
+
+## 3. Sticker editor — complete old and new sticker editing
+
+Make the existing editor a reliable end-to-end editor, not just a preview screen.
+
+- Import an existing static WebP sticker and edit its actual image content: crop/fit, zoom, position, rotation, text/emoji overlays and supported visual adjustments. Saving must produce the edited result, not silently copy the original unchanged.
+- Import an existing animated WebP sticker and preserve its animation while applying supported edits consistently to every frame. Do not claim an animated sticker was edited if the export merely copies the source bytes. If a format cannot be decoded safely, show a clear actionable error and preserve the original.
+- Allow users to add, replace, trim, mute, preview and validate voice audio on both newly created stickers and imported legacy stickers.
+- Support editing stickers already stored in the app's own packs: edit a copy or confirm replacement, preserve pack identity, metadata and sound associations, and never corrupt the original on a failed export.
+- Keep static and animated sticker packs distinct and validate pack size and all media constraints before offering WhatsApp export.
+- Provide undo/redo for meaningful edits and ensure the final exported asset matches the on-screen preview.
+
+## 4. Canvas, layers and project editor
+
+Complete the native project editor using the existing `ProjectRepository` and `ProjectCanvasView` rather than creating a disconnected second editor.
+
+- Support adding images, imported stickers, video frames, text and audio layers.
+- Support direct touch selection, drag, pinch-to-scale and rotate gestures where appropriate. Provide accessible numeric controls as an alternative.
+- Provide visible selection state, layer ordering, hide/show, lock/unlock, duplicate, rename/edit and delete controls.
+- Make every layer operation undoable and redoable. Keep the existing bounded, durable history and test it across app restarts.
+- Provide useful text styling: font choices available on-device, size, color, alignment, outline/stroke and shadow, with safe defaults and readable controls.
+- Add background/canvas controls appropriate for sticker output, with transparency preview that does not accidentally export an opaque editor background.
+- Add autosave or clearly indicated save state. Prevent lost edits when navigating away, rotating the device or the app process is recreated.
+- Persist all required source media inside the project or use durable URI permissions with a safe fallback copy. Never store a cache-only path as the only reference to a project asset.
+- Project thumbnails, names, timestamps, rename, delete, reopen and storage errors must work reliably.
+- Export the current project to a valid sticker and retain optional audio. Export must represent all visible layers and current transforms.
+
+## 5. Image, video and animation pipeline
+
+- Add robust image decoding with EXIF orientation handling, sampling and dimension limits.
+- Make video trimming controls reflect the selected clip accurately. Add frame-rate/quality choices only when they are actually supported and validated.
+- Generate valid animated WebP with correct RIFF/chunk sizes, frame dimensions, frame durations, loop behavior and alpha handling. Validate generated files independently where practical.
+- Preserve animation when editing imported animated WebP. Do not flatten animation unless the user explicitly chooses a still frame.
+- Enforce the applicable WhatsApp static/animated media constraints in one shared validator. Do not scatter inconsistent hard-coded limits.
+- Handle malformed, truncated, oversized, zero-frame, unsupported and extremely long inputs without crashes or unbounded memory use.
+- Ensure preview and exported output have matching crop, scale, rotation, text and timing.
+
+## 6. Audio and voice pipeline
+
+- Support importing audio from SAF, extracting a video soundtrack where supported, recording voice, previewing, trimming, setting start offset and volume, and replacing/removing sound.
+- Implement each displayed effect as a real signal-processing operation. Remove or disable any effect that is not genuinely implemented. Do not label a control as an effect if it does nothing.
+- Add safe fade-in/fade-out or other useful controls only when the output is correctly encoded and tested.
+- Keep audio/video synchronization correct after trimming and frame-rate conversion.
+- Encode to a WhatsApp-compatible format only after checking the current official integration requirements. Validate actual container, codec, duration and byte size, not merely the extension.
+- For the currently documented sound-sticker target, verify the 10-second and 256 KB constraints and supported Ogg Opus / MP4 AAC behavior against the current official contract before release. Keep limits centralized and document any confirmed changes.
+- Handle devices without the required codec gracefully and provide a clear message; do not crash or silently produce a corrupt file.
+
+## 7. Packs and WhatsApp integration
+
+- Review `Packs.kt`, `StickerRules.kt`, `StickerMetadata.kt` and the manifest against the current official WhatsApp Android sticker integration contract.
+- Validate pack identifiers, 3–30 sticker counts (or update only if official requirements have changed), static/animated separation, tray icon, sticker image, emoji, accessibility metadata and optional sound asset.
+- Verify ContentProvider query columns, MIME types, URI paths, permissions and canonical path checks.
+- Add/replace/remove stickers safely and refresh metadata/version values as required.
+- Test WhatsApp and WhatsApp Business separately. Do not claim Business compatibility without a real supported-version test.
+- If current WhatsApp does not support a claimed sound-sticker pathway on a target version, document the exact limitation and do not fake a successful import.
+
+## 8. Languages, onboarding, app settings and icon
+
+- Complete English, Urdu and Hindi translations across all user-visible screens, dialogs, errors, settings and editor controls. Move user-facing text into Android string resources where practical; remove mixed untranslated strings.
+- Verify Urdu RTL layout, navigation order and text alignment.
+- Keep the first-launch Learn / Skip choice. Show it only on first launch, and keep How to use accessible from the three-dot menu.
+- Verify the Google Play in-app update flow: manual check works; an available update prompt is shown at most once per five-day interval; Skip dismisses it; a later eligible check can show it again; downloaded flexible updates can be completed safely. Handle unavailable Play services and non-Play installs without crashes.
+- Make privacy policy text accurately describe actual data handling and permissions. Do not claim that data is never shared if any implementation contradicts that statement.
+- Keep a polished launcher icon implemented as Android vector/adaptive-icon XML resources. Do not add a raster PNG/JPEG icon. Confirm legacy and adaptive launcher icon resources are valid.
+- Add accessible labels and consistent visual styling across the app.
+
+## 9. Reliability, security and tests
+
+Add or improve automated tests for at least:
+
+- Pack ID, sticker filename, pack count, sound filename, byte size and duration validation.
+- Metadata read/write, corrupt metadata and safe file path behavior.
+- Project create/load/rename/delete, atomic persistence, layer validation, ordering, locking, duplicate/delete, and undo/redo persistence and limits.
+- Static WebP output dimensions, alpha, byte limits and decoder readability.
+- Animated WebP RIFF/chunk structure, frame count, duration, dimensions, byte limits and preservation of animation after editing.
+- Audio container/codec, trim duration, timestamps, synchronization, file size and invalid-input behavior where testable.
+- Import/export rollback, cancellation, low-storage and unsupported-codec paths.
+- Update reminder interval and onboarding first-run/skip behavior using testable logic separated from Android UI.
+- Localization resource completeness and RTL configuration.
+
+Add Android instrumentation tests for UI and device codec behavior where practical. Do not fake device integration tests with unit tests. If no emulator or physical device is available, explicitly mark those checks as not run and provide exact manual test steps.
+
+## 10. CI — Master Command CI
+
+Maintain a GitHub Actions workflow named **Master Command CI** that runs on pushes to `main`, pull requests targeting `main`, and manual dispatch.
+
+It must:
+- Use JDK 17 and Android SDK platform/build tools matching the project configuration.
+- Set up Gradle 8.11.1 and use Gradle caching.
+- Run unit tests, Kotlin compilation and Android lint; fail the job if any of them fail.
+- Upload useful test/lint reports when available.
+- Use read-only repository permissions unless a later documented need requires more.
+- Never expose secrets or signing material.
+- **Not run `assembleDebug`, `assembleRelease`, `bundleRelease` or any APK/AAB packaging task during this completion phase.**
+
+A successful CI run is required before declaring source completion. Keep the CI workflow green; do not skip, disable or weaken tests to get a green badge.
+
+## 11. Google Play and release gate
+
+- Re-check current official Google Play target API, app bundle, privacy, Data safety, permissions, content rating, store listing, testing and signing requirements immediately before release. Do not rely on an old policy snapshot.
+- Update `STORE_RELEASE_CHECKLIST.md` with evidence-based items and mark a task complete only after it has actually been verified.
+- Keep the privacy policy URL publicly accessible and accurate.
+- Do not put a signing key or Play Console credentials in GitHub.
+- Do not claim Play Store approval or WhatsApp compatibility without the corresponding external verification.
+- **No APK or AAB may be built until all source changes have been committed and pushed to `main`, the source CI has passed for that exact `main` commit, and the release checklist's engineering gates are satisfied.** This master-command CI is source verification only; release packaging is a separate, later, explicitly gated step.
+
+## 12. Definition of done
+
+Do not report “100% complete” merely because code compiles. Completion requires all of the following:
+
+1. Every applicable feature above is implemented end-to-end or its genuine platform limitation is clearly documented.
+2. No placeholder buttons, fake effects, TODO/FIXME implementation gaps or silent no-op actions remain in user-facing flows.
+3. Existing functionality and user data are preserved.
+4. Unit tests, Kotlin compilation and Android lint pass.
+5. New tests cover the new media/editor/validation behavior.
+6. README, privacy policy and release checklist accurately describe the actual implementation.
+7. All source changes are committed and pushed to `main` without force-pushing.
+8. Master Command CI passes on the exact final `main` commit.
+9. Real-device WhatsApp/WhatsApp Business, codec and Play Console checks are listed as verified or explicitly pending. Never mark unavailable external checks as passed.
+10. No APK/AAB is produced during the source-completion phase.
+
+## 13. Required Codex execution procedure
+
+1. Run `git status`, confirm repository and branch, fetch the latest `origin/main`, and inspect the complete project tree and existing tests.
+2. Read this file and the current `README.md`, `STORE_RELEASE_CHECKLIST.md`, manifest, Gradle configuration, media pipeline, editor, project repository, pack provider and all tests.
+3. Create a short internal task checklist, then immediately implement the work. Do not stop and ask the user to approve ordinary engineering choices.
+4. Work in coherent changes. Keep the app compiling as you go. Add tests with each feature.
+5. Run the exact CI commands locally where possible: `gradle --no-daemon testDebugUnitTest compileDebugKotlin lintDebug`. Fix all failures; do not suppress lint or remove tests to hide defects.
+6. Review the final diff for accidental deletions, secrets, generated build artifacts and unrelated changes.
+7. Commit all completed source/documentation/workflow changes. Push to `origin main` if direct push is permitted. If branch protection blocks it, create a branch and pull request; do not bypass protection or force-push. Report the PR and the exact blocker.
+8. Wait for Master Command CI on the final commit. If it fails, inspect logs, fix the cause, commit and push again.
+9. Verify the final remote `main` commit SHA and workflow result. Report implemented features, tests actually run, CI URL, commit SHA and any external/manual checks still pending.
+10. Do not build APK/AAB in this task. Release packaging is permitted only after the release gate above is satisfied.
+
+**Final response format:** concise completion summary; exact commit SHA; files changed; tests and CI result; features still blocked by device/third-party verification; explicit statement whether an APK/AAB was or was not built. Never invent results.
