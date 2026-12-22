@@ -315,6 +315,25 @@ class Studio:Activity(){
    }
    button("Move up"){if(index>0){val now=projectRepo.load(id)!!;val list=now.layers.toMutableList();java.util.Collections.swap(list,index,index-1);projectRepo.updateLayers(id,list);layerManager(id)}}
    button("Move down"){if(index<p.layers.lastIndex){val now=projectRepo.load(id)!!;val list=now.layers.toMutableList();java.util.Collections.swap(list,index,index+1);projectRepo.updateLayers(id,list);layerManager(id)}}
+   button(t("Set position","پوزیشن مقرر کریں","स्थिति सेट करें")){
+    if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button}
+    val fields=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),0)}
+    val x=EditText(this).apply{hint="X (%)";inputType=8194 or 4096;setText((layer.x*100).toString())}
+    val y=EditText(this).apply{hint="Y (%)";inputType=8194 or 4096;setText((layer.y*100).toString())}
+    fields.addView(x);fields.addView(y)
+    AlertDialog.Builder(this).setTitle(t("Layer position (%)","لیئر کی پوزیشن (%)","लेयर की स्थिति (%)")).setView(fields)
+     .setNegativeButton(t("Cancel","منسوخ","रद्द करें"),null)
+     .setPositiveButton(t("Save","محفوظ کریں","सेव करें")){_,_->
+      val nx=x.text.toString().toFloatOrNull()
+      val ny=y.text.toString().toFloatOrNull()
+      if(nx==null||ny==null||nx !in -50f..150f||ny !in -50f..150f){msg(t("Enter values from -50 to 150","-50 سے 150 تک عدد درج کریں","-50 से 150 तक मान दर्ज करें"))}
+      else runCatching{
+       val now=projectRepo.load(id)?:error("Project not found")
+       projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id&&!it.locked)it.copy(x=nx/100f,y=ny/100f)else it})
+       layerManager(id)
+      }.onFailure{msg(it.message?:"Could not save position")}
+     }.show()
+   }
    button("Scale up"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(scale=(it.scale*1.15f).coerceAtMost(10f))else it});layerManager(id)}
    button("Scale down"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(scale=(it.scale/1.15f).coerceAtLeast(.05f))else it});layerManager(id)}
    button("Rotate 15°"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(rotation=(it.rotation+15f)%360f)else it});layerManager(id)}
