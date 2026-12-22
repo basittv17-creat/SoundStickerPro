@@ -171,11 +171,9 @@ class Studio:Activity(){
   runCatching{
    require(media.usableSpace>file.length()+2L*1024*1024){"Not enough free storage for project audio"}
    file.copyTo(dest,true)
-   val oldAudio=p.layers.filter{it.kind==LayerKind.AUDIO}.map{File(it.source)}
    val layers=p.layers.filterNot{it.kind==LayerKind.AUDIO}+
     EditorLayer("audio_"+System.currentTimeMillis(),LayerKind.AUDIO,dest.absolutePath)
    projectRepo.updateLayers(id,layers)
-   oldAudio.forEach{it.delete()}
    openProject(id)
   }.onFailure{dest.delete();msg(it.message?:"Audio import failed")}
  }
