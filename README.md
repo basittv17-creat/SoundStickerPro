@@ -71,3 +71,5 @@ Project thumbnails and project-canvas image layers now read EXIF orientation met
 Project-owned media and completed sticker/audio exports also use staged, size-checked file publication. Incomplete copies therefore remain temporary files instead of appearing as finished project assets or pack stickers.
 
 Project export now verifies that every visible image, sticker and video-frame layer has decoded successfully before rendering. It reports missing, failed or still-loading media instead of silently exporting a blank or incomplete canvas.
+
+The project editor displays an automatic-save status. Layer changes and canvas background updates are persisted immediately through the repository's atomic metadata writes, with the bounded undo/redo journal saved alongside them.

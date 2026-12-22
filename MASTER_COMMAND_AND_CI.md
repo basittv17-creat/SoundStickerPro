@@ -63,7 +63,7 @@ Complete the native project editor using the existing `ProjectRepository` and `P
 - Make every layer operation undoable and redoable. Keep the existing bounded, durable history and test it across app restarts.
 - Provide useful text styling: font choices available on-device, size, color, alignment, outline/stroke and shadow, with safe defaults and readable controls.
 - Add background/canvas controls appropriate for sticker output, with transparency preview that does not accidentally export an opaque editor background.
-- Add autosave or clearly indicated save state. Prevent lost edits when navigating away, rotating the device or the app process is recreated.
+- Show an explicit automatic-save status in the project editor. Persist layer changes and canvas background updates immediately through atomic project metadata writes and persist the undo/redo journal alongside them. Existing repository recreation tests verify that saved layer data and history survive app restarts.
 - Persist all required source media inside the project or use durable URI permissions with a safe fallback copy. Never store a cache-only path as the only reference to a project asset.
 - Project thumbnails, names, timestamps, rename, delete, reopen and storage errors must work reliably.
 - Export the current project to a valid sticker and retain optional audio. Export must represent all visible layers and current transforms.

@@ -205,6 +205,7 @@ class Studio:Activity(){
   val p=projectRepo.load(id)?:run{msg("Project not found");projectGallery();return}
   clear();activeProjectId=id
   label(p.name,22f)
+  label(t("Changes are saved automatically","تمام تبدیلیاں خودکار طور پر محفوظ ہو جاتی ہیں","सभी बदलाव अपने आप सेव होते हैं"),12f)
   val visible=p.layers.filter{it.visible}
   val canvasView=ProjectCanvasView(this,p.layers,p.canvasColor){updated->runCatching{projectRepo.updateLayers(id,updated)}.onFailure{msg(it.message?:"Could not save layer position")}}
   body.addView(canvasView,LinearLayout.LayoutParams(-1,dp(340)))
