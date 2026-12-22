@@ -70,7 +70,9 @@ private fun Studio.saveTo(p: EditorProject, out: Rendered, replace: Boolean) {
     fun publish(id: String, title: String? = null) {
         work({
             PackStore.edit(filesDir,id,title) { stage ->
-                val file = stage.child(if (replace) p.original else System.currentTimeMillis().toString()+".webp")
+                var stamp = System.currentTimeMillis()
+                if (!replace) while (stage.child("$stamp.webp").exists()) stamp++
+                val file = stage.child(if (replace) p.original else "$stamp.webp")
                 if (replace) require(file.isFile) else require(!file.exists())
                 val meta = if (replace) StickerMetadataStore.checked(file) else p.metadata
                 file.writeBytes(out.image)
