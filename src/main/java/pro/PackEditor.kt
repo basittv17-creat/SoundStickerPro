@@ -106,11 +106,20 @@ fun Studio.pack(dir: File) {
         val options = listOf(S.whatsapp to "com.whatsapp",S.business to "com.whatsapp.w4b")
         val buttons = options.mapIndexed { i,(label,pkg) ->
             button(label) {
-                val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").setPackage(pkg)
-                    .putExtra("sticker_pack_id",dir.name)
-                    .putExtra("sticker_pack_name",dir.title())
-                    .putExtra("sticker_pack_authority","$packageName.packs")
-                runCatching { startActivityForResult(intent,41+i) }.onFailure { msg(S.wa_error) }
+                // Revalidate immediately before handing the current pack to either client.
+                work({
+                    synchronized(PackStore) {
+                        validatePack(dir)
+                        dir.title()
+                    }
+                }, { msg(S.pack_invalid) }) { title ->
+                    val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").setPackage(pkg)
+                        .putExtra("sticker_pack_id",dir.name)
+                        .putExtra("sticker_pack_name",title)
+                        .putExtra("sticker_pack_authority","$packageName.packs")
+                    if (intent.resolveActivity(packageManager) == null) msg(S.wa_error)
+                    else runCatching { startActivityForResult(intent,41+i) }.onFailure { msg(S.wa_error) }
+                }
             }.apply { isEnabled = false; alpha = .45f }
         }
         work({ validatePack(dir) },{ msg(S.pack_invalid) }) {
