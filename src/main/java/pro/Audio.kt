@@ -9,12 +9,27 @@ import kotlin.math.roundToInt
 private const val OPUS = MediaFormat.MIMETYPE_AUDIO_OPUS
 private const val EOS = MediaCodec.BUFFER_FLAG_END_OF_STREAM
 
+internal fun isAudioMimeType(mime: String?): Boolean = mime?.startsWith("audio/") == true
+
 private fun MediaExtractor.audioTrack(): MediaFormat {
     val index = (0 until trackCount).firstOrNull {
-        getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+        isAudioMimeType(getTrackFormat(it).getString(MediaFormat.KEY_MIME))
     } ?: throw InvalidSound()
     selectTrack(index)
     return getTrackFormat(index)
+}
+
+/** Inspect the actual container tracks; metadata retrievers can omit HAS_AUDIO on valid clips. */
+fun hasAudioTrack(file: File): Boolean {
+    val extractor = MediaExtractor()
+    try {
+        extractor.setDataSource(file.path)
+        return (0 until extractor.trackCount).any { index ->
+            isAudioMimeType(extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME))
+        }
+    } finally {
+        extractor.release()
+    }
 }
 
 fun audioLength(file: File): Int {

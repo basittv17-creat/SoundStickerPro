@@ -134,7 +134,7 @@ fun Studio.importProject(id: String?, title: String, pack: String = "", original
                 val still = pack.startsWith("a")
                 layers += EditorLayer(key,LayerKind.VIDEO_FRAME,file.path,fit=Fit.FIT,
                     length=if (still) 0 else minOf(clip.duration,3000))
-                if (id == null && !still && clip.hasAudio)
+                if (!still && clip.hasAudio)
                     layers += EditorLayer(newId(),LayerKind.AUDIO,file.path,linked=key)
             }
             else -> {

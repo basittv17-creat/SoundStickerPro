@@ -62,7 +62,7 @@ class Video(file: File) : Closeable {
             val width = checkNotNull(key(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)).toInt()
             val height = checkNotNull(key(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)).toInt()
             require(width in 1..8192 && height in 1..8192 && width.toLong()*height <= 34_000_000)
-            hasAudio = key(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+            hasAudio = hasAudioTrack(file)
         } catch (failure: Throwable) {
             close()
             throw failure
