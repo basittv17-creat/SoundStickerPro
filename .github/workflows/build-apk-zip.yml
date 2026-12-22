@@ -1,22 +1,25 @@
-name: SoundSticker Pro APK ZIP
+name: SoundSticker Pro Debug APK
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
+      - "src/**"
+      - "build.gradle"
+      - "settings.gradle"
       - ".github/workflows/build-apk-zip.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: soundsticker-apk-zip-${{ github.ref }}
+  group: soundsticker-debug-apk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build-apk-zip:
-    name: Build one APK and package only that APK in ZIP
+  build-debug-apk:
+    name: Build exactly one debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 35
 
@@ -43,7 +46,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Build exactly the debug APK
+      - name: Build and verify exactly one debug APK
         shell: bash
         run: |
           set -euo pipefail
@@ -51,19 +54,18 @@ jobs:
           mapfile -t apks < <(find build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print)
           if [ "${#apks[@]}" -ne 1 ]; then
             echo "Expected exactly one debug APK; found ${#apks[@]}."
-            printf '%s\n' "${apks[@]}"
+            printf '%s\\n' "${apks[@]}"
             exit 1
           fi
-          mkdir -p dist
-          zip -j -9 dist/SoundStickerPro-debug-APK.zip "${apks[0]}"
-          test "$(unzip -Z1 dist/SoundStickerPro-debug-APK.zip | wc -l)" -eq 1
-          unzip -Z1 dist/SoundStickerPro-debug-APK.zip
+          test -s "${apks[0]}"
+          echo "APK ready: ${apks[0]}"
+          ls -lh "${apks[0]}"
 
-      - name: Upload the ZIP containing only the APK
+      - name: Upload the APK for phone testing
         uses: actions/upload-artifact@v4
         with:
-          name: SoundStickerPro-APK-ZIP
-          path: dist/SoundStickerPro-debug-APK.zip
+          name: SoundStickerPro-debug-APK
+          path: build/outputs/apk/debug/*.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
