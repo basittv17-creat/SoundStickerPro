@@ -24,11 +24,11 @@ fun Studio.export(p: EditorProject, action: Export, title: String = "") {
         when (action) {
             Export.PREVIEW -> preview(out)
             Export.PROJECT -> work({
-                val voice = out.sound?.let { bytes ->
-                    File.createTempFile("rendered",".opus",cacheDir).also { it.atomic { stream -> stream.write(bytes) } }
-                }
-                try { importProject(null,title,meta=p.metadata,voice=voice) { it.writeBytes(out.image) } }
-                finally { voice?.delete() }
+                val voice = out.sound?.let { File.createTempFile("rendered",".opus",cacheDir) }
+                try {
+                    if (voice != null) voice.atomic { stream -> stream.write(checkNotNull(out.sound)) }
+                    importProject(null,title,meta=p.metadata,voice=voice) { it.writeBytes(out.image) }
+                } finally { voice?.delete() }
             }) { openProject(it.id) }
             else -> saveTo(p,out,action == Export.REPLACE)
         }
