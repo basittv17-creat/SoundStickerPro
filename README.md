@@ -93,3 +93,5 @@ Android instrumentation smoke tests are now present for a real Android WebP enco
 The device instrumentation suite also exercises the full animated WebP encoder → RIFF parser → Android BitmapFactory decoder round-trip, asserting source frame count, frame durations and transparent pixels. It is compiled by CI but must be run on a physical Android device or emulator before the corresponding release checks can be marked complete.
 
 The Android instrumentation suite also verifies EXIF orientation on a real JPEG file by writing a 90-degree orientation tag and confirming the transformed bitmap dimensions. This remains compiled-only in CI until the instrumentation suite is run on a connected Android device or emulator.
+
+Urdu and Hindi coverage has been extended for remaining editor feedback, language selection, mute/audio controls, scale/rotation fields, layer types, and dynamic project/layer labels. These are still dictionary-backed translations; a complete visual RTL and wording review on device remains a release task.

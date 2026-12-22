@@ -150,6 +150,47 @@ object UiText {
         "10 pack limit" to "زیادہ سے زیادہ 10 پیک بن سکتے ہیں",
         "Recording too short" to "ریکارڈنگ بہت مختصر ہے",
         "Microphone ready. Tap Record voice again." to "مائیکروفون تیار ہے۔ آواز ریکارڈ کرنے کے لیے دوبارہ دبائیں۔",
+        "Unavailable" to "دستیاب نہیں",
+        "Language" to "زبان",
+        "Choose media first" to "پہلے تصویر یا ویڈیو منتخب کریں",
+        "Could not render project" to "پروجیکٹ تیار نہیں ہو سکا",
+        "Could not save position" to "لیئر کی جگہ محفوظ نہیں ہو سکی",
+        "Could not save transform" to "لیئر کا سائز یا زاویہ محفوظ نہیں ہو سکا",
+        "Horizontal" to "افقی جگہ",
+        "Vertical" to "عمودی جگہ",
+        "Rotation" to "گھماؤ",
+        "Mute" to "آواز بند کریں",
+        "Muted" to "آواز بند کر دی گئی",
+        "English" to "انگریزی",
+        "Language · زبان · भाषा" to "زبان منتخب کریں",
+        "layers" to "لیئرز",
+        "IMAGE" to "تصویر",
+        "VIDEO_FRAME" to "ویڈیو فریم",
+        "STICKER" to "اسٹیکر",
+        "TEXT" to "متن",
+        "AUDIO" to "آڈیو",
+        "Left" to "بائیں",
+        "Center" to "درمیان",
+        "Right" to "دائیں",
+        "Bold" to "موٹا",
+        "Italic" to "ترچھا",
+        "Shadow" to "سایہ",
+        "White" to "سفید",
+        "Black" to "سیاہ",
+        "Yellow" to "پیلا",
+        "Red" to "سرخ",
+        "Blue" to "نیلا",
+        "Green" to "سبز",
+        "Text or emoji" to "متن یا ایموجی",
+        "Text size (%)" to "متن کا سائز (%)",
+        "Outline width (0–12)" to "آؤٹ لائن کی موٹائی (0–12)",
+        "Cancel" to "منسوخ کریں",
+        "Add" to "شامل کریں",
+        "Save" to "محفوظ کریں",
+        "Delete" to "حذف کریں",
+        "Rename" to "نام تبدیل کریں",
+        "Undo" to "واپس کریں",
+        "Redo" to "دوبارہ کریں",
         "Microphone permission is needed only to record your voice." to "مائیکروفون کی اجازت صرف آواز ریکارڈ کرنے کے لیے درکار ہے۔"
     )
 
@@ -301,6 +342,47 @@ object UiText {
         "10 pack limit" to "अधिकतम 10 पैक बना सकते हैं",
         "Recording too short" to "रिकॉर्डिंग बहुत छोटी है",
         "Microphone ready. Tap Record voice again." to "माइक्रोफ़ोन तैयार है। आवाज़ रिकॉर्ड करने के लिए फिर टैप करें।",
+        "Unavailable" to "उपलब्ध नहीं",
+        "Language" to "भाषा",
+        "Choose media first" to "पहले मीडिया चुनें",
+        "Could not render project" to "प्रोजेक्ट तैयार नहीं हो सका",
+        "Could not save position" to "लेयर की स्थिति सेव नहीं हुई",
+        "Could not save transform" to "लेयर का आकार या घुमाव सेव नहीं हुआ",
+        "Horizontal" to "क्षैतिज स्थान",
+        "Vertical" to "ऊर्ध्वाधर स्थान",
+        "Rotation" to "घुमाव",
+        "Mute" to "आवाज़ बंद करें",
+        "Muted" to "आवाज़ बंद कर दी गई",
+        "English" to "अंग्रेज़ी",
+        "Language · زبان · भाषा" to "भाषा चुनें",
+        "layers" to "लेयर",
+        "IMAGE" to "इमेज",
+        "VIDEO_FRAME" to "वीडियो फ़्रेम",
+        "STICKER" to "स्टिकर",
+        "TEXT" to "टेक्स्ट",
+        "AUDIO" to "ऑडियो",
+        "Left" to "बायाँ",
+        "Center" to "बीच",
+        "Right" to "दायाँ",
+        "Bold" to "बोल्ड",
+        "Italic" to "इटैलिक",
+        "Shadow" to "छाया",
+        "White" to "सफेद",
+        "Black" to "काला",
+        "Yellow" to "पीला",
+        "Red" to "लाल",
+        "Blue" to "नीला",
+        "Green" to "हरा",
+        "Text or emoji" to "टेक्स्ट या इमोजी",
+        "Text size (%)" to "टेक्स्ट आकार (%)",
+        "Outline width (0–12)" to "आउटलाइन मोटाई (0–12)",
+        "Cancel" to "रद्द करें",
+        "Add" to "जोड़ें",
+        "Save" to "सेव करें",
+        "Delete" to "हटाएँ",
+        "Rename" to "नाम बदलें",
+        "Undo" to "पूर्ववत करें",
+        "Redo" to "फिर से करें",
         "Microphone permission is needed only to record your voice." to "माइक्रोफ़ोन अनुमति केवल आवाज़ रिकॉर्ड करने के लिए चाहिए।"
     )
 
@@ -312,6 +394,30 @@ object UiText {
             else -> return value
         }
         dictionary[value]?.let { return it }
+
+        val layerMatch = Regex("^(\\d+)\\. (IMAGE|STICKER|VIDEO_FRAME|TEXT|AUDIO) · (.*)$").matchEntire(value)
+        if (layerMatch != null) {
+            val layerNumber = layerMatch.groupValues[1]
+            val kind = translate(layerMatch.groupValues[2], selectedLanguage)
+            val detail = layerMatch.groupValues[3]
+            return "$layerNumber. $kind · $detail"
+        }
+
+        if (value.startsWith("Layers · ")) {
+            val prefix = if (selectedLanguage == "ur") "لیئرز · " else "लेयर · "
+            return prefix + value.removePrefix("Layers · ")
+        }
+
+        val separator = value.lastIndexOf(" · ")
+        if (separator >= 0) {
+            val suffix = value.substring(separator + 3)
+            if (suffix.endsWith(" layers")) {
+                val count = suffix.removeSuffix(" layers")
+                val translatedSuffix = if (selectedLanguage == "ur") " لیئرز" else " लेयर"
+                return value.substring(0, separator + 3) + count + translatedSuffix
+            }
+        }
+
         return when {
             value.startsWith("Last edited · ") && selectedLanguage == "ur" ->
                 "آخری ترمیم · " + value.removePrefix("Last edited · ")
