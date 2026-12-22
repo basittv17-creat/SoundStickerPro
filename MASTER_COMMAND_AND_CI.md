@@ -198,3 +198,69 @@ The user may disconnect from the internet, close ChatGPT, lock their phone, or o
 - Continue until all source-level definition-of-done criteria are met, the final source is on `main`, and Master Command CI passes for that exact commit. Do not create APK/AAB during this phase.
 
 **Truthful runtime rule:** this instruction means "do not wait for the user while the Codex runtime is active"; it does not grant a stopped local process the ability to run offline or restart itself. A hosted Codex task can outlive the user's disconnected client only while the hosted task itself remains active and has required repository/network access.
+
+## 15. Critical release blocker — sound is not arriving with stickers in WhatsApp
+
+**User-reported, reproducible release blocker:** The user installed and tested the latest provided APK on a physical Android phone. Stickers are created, saved and shared, but the audio/sound does **not** arrive or play with the sticker in WhatsApp. Treat this as an unresolved P0/P1 defect. Do not mark sound sharing as fixed merely because the app can preview audio locally, because an .opus/.m4a file exists, or because unit tests pass.
+
+### 15.1 Investigate the complete end-to-end path before changing code
+
+Trace and document the exact lifecycle from source media to WhatsApp playback:
+
+1. Audio import / video soundtrack extraction / voice recording.
+2. Audio trim, timestamp handling, mixing, resampling and final encoder output.
+3. Persisted sound filename and its association with the exact .webp sticker.
+4. File.voice(), File.sound(), File.aac(), validateSound() and all pack edit/replace/delete/rename/copy paths.
+5. Packs.query() metadata and stickers cursors, including exact column names, values, null/empty behavior and sound filename returned for each sticker.
+6. Packs.openAssetFile() and getType() for the sound URI, including read permission, exported provider, URI path parsing, canonical path checks, file descriptor lifetime, MIME type and actual bytes returned.
+7. image_data_version / File.version() invalidation whenever sound is added, replaced, removed or changed. Prove the version changes reliably and cannot remain stale due to timestamp granularity or cached provider validation.
+8. WhatsApp / WhatsApp Business ENABLE_STICKER_PACK hand-off, selected package, pack identifier, authority, user confirmation and result handling.
+9. Exact installed WhatsApp app (consumer vs Business), Android version, app version and whether the pack is accepted but sound is absent, or whether the pack is rejected. Capture useful logs/errors without collecting private user media.
+
+Read and cross-check the current official WhatsApp Android sticker sample and contract, including its sample StickerContentProvider, sound metadata constant, asset-serving implementation, manifest permissions, sound assets and build configuration. Compare our implementation line-by-line with the official sample rather than relying on comments or old assumptions.
+
+### 15.2 Specific code-level checks prompted by the current implementation
+
+The current Packs.kt advertises sticker_sound_file_name and serves audio from stickers_asset/<pack>/<sound-file> using ParcelFileDescriptor; the manifest exports the provider with com.whatsapp.sticker.READ. PackEditor.kt routes a sound-enabled sticker Share action to the containing pack's ENABLE_STICKER_PACK flow, not an ordinary image ACTION_SEND. Verify these paths in the latest source; do not assume they are correct just because they exist.
+
+- Confirm the returned sound column is exactly what the current official client expects and is included in the projection regardless of the caller's requested projection.
+- Confirm each sound URI resolves to the exact associated audio file, not the sticker image, another sticker's audio, an absent file, or a file that changes during read.
+- Confirm actual Ogg Opus bitstream/container validity, OpusHead/OpusTags, page sequence and CRC, granule/timestamp continuity, mono/stereo constraints, duration, file size and decoder compatibility. For .m4a, verify AAC in MP4 and absence of a forbidden edit list. Never trust extension-only checks.
+- Confirm no accidental deletion or detachment occurs during PackStore.edit, removeSounds, sticker replacement, project export, pack refresh, rename or app restart.
+- Confirm the app's cache/fingerprint cannot keep an invalid or stale pack available after audio changes. Add regression tests for version changes and cache invalidation.
+- Confirm the provider's AssetFileDescriptor length and MIME type match the actual encoded bytes and that WhatsApp can read the descriptor under its granted permission.
+- Add instrumentation/provider tests that query the real provider, open the exact returned URI, read the bytes, and decode the audio independently. Add a test fixture copied from the official WhatsApp sample sound assets where licensing permits.
+- Inspect all error handling: do not swallow exceptions and then report success. Add structured, privacy-safe diagnostic logging around each provider stage.
+
+### 15.3 Platform constraints — do not implement an impossible workaround
+
+- Sound is delivered through the WhatsApp sticker-pack ContentProvider contract; an ordinary ACTION_SEND of image/webp cannot carry a sticker's pack sound metadata.
+- The official Android sticker integration requires a valid pack with 3–30 stickers. A one-sticker image may be shared as an ordinary image, but that does not make it a sound sticker. Never claim that a one-item ordinary image share carries audio.
+- Do not silently duplicate stickers or add unrelated placeholder stickers to satisfy the minimum. If the user has fewer than three sound stickers, explain the platform limitation and keep the sound-pack flow honest.
+- Test WhatsApp consumer and WhatsApp Business separately. There have been version-specific Business sound-sticker compatibility regressions; verify the current installed version against the latest official issue/maintainer confirmation before blaming our encoder or claiming support. Record the exact tested version and outcome.
+- If a third-party app version is the root cause, document the affected version and minimum fixed version, and provide a clear in-app explanation. Do not weaken validation or corrupt a valid sound file to work around a client bug.
+
+### 15.4 Required regression coverage and acceptance criteria
+
+Add tests for:
+- Sound-to-sticker association after create, import, edit, replace, remove, rename, copy and restart.
+- Cursor schema and exact sticker_sound_file_name values for stickers with and without audio.
+- Provider URI, read permission, getType(), AssetFileDescriptor length and byte-for-byte content equality.
+- Opus/M4A codec/container parsing, duration, timestamps, size boundaries, corrupt/truncated data and unsupported codecs.
+- image_data_version changes on every sound mutation and provider validation cache invalidation.
+- Pack export validation and both WhatsApp package targets.
+
+**Done means:** a real supported WhatsApp consumer build accepts the pack and plays the associated sound for a sticker; WhatsApp Business is separately verified or explicitly marked as blocked by a confirmed third-party version issue. If no physical device/client is available to the coding agent, do not claim the real-device criterion passed: complete all source/provider/codec tests, produce a precise manual test checklist, and report the external test as pending. The user has already reported a physical-device failure, so this must remain visible in PROGRESS.md and the final report until retested successfully.
+
+### 15.5 Execution, main branch and APK release sequence
+
+1. Investigate the full current source first and write the proven root cause(s) and evidence in PROGRESS.md. Do not start with speculative code changes.
+2. Implement the smallest correct fix while preserving all existing sticker, audio, editor and pack behavior. Add the regression tests above. Do not change unrelated features as part of this sound repair.
+3. Run unit tests, Kotlin compilation, Android lint and all relevant provider/codec tests. Fix failures rather than suppressing them.
+4. Commit and push all source, test and documentation changes to main without force-pushing. Verify the exact remote main SHA.
+5. Wait for Master Command CI to pass on that exact final main SHA. If it fails, inspect logs, fix, push and wait for the new exact-SHA run.
+6. Only after steps 1–5 succeed, run the separate Debug APK packaging workflow for that exact main commit. Do not package from an uncommitted tree, stale commit, or failed CI run. APK packaging must not replace or weaken source CI.
+7. Verify the APK workflow succeeded, verify the artifact belongs to the exact final main SHA, and make the APK artifact available to the user. Do not claim a direct APK download exists unless the artifact is actually downloadable and its file/path has been verified.
+8. Final report must include the evidence-based root cause, exact files changed, tests and CI run, exact main SHA, APK workflow/artifact link, and whether physical-device WhatsApp and WhatsApp Business tests passed or remain pending.
+
+**Important:** The previous instruction forbidding APK/AAB packaging during source-completion remains in force. This section authorizes a Debug APK only as a separate post-CI release step after all source changes are pushed and CI has passed for the exact final main commit. No AAB or Play release is requested by this sound-fix task.
