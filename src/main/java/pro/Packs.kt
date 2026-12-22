@@ -9,6 +9,9 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
+import android.os.Binder
+import android.content.pm.ApplicationInfo
+import android.util.Log
 import android.os.ParcelFileDescriptor
 import java.io.File
 import java.io.FileNotFoundException
@@ -90,6 +93,21 @@ private fun validateTray(dir: File) {
 class Packs : ContentProvider() {
     override fun onCreate() = true
 
+    /**
+     * Debug-only provider tracing. WhatsApp sound support can only be diagnosed if
+     * we know whether the client requested the optional sound column and opened its
+     * matching asset URI. Never log user media bytes or content.
+     */
+    private fun traceProvider(event: String, uri: Uri, detail: String = "") {
+        val ctx = context ?: return
+        if (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        val caller = runCatching {
+            ctx.packageManager.getPackagesForUid(Binder.getCallingUid())
+                ?.joinToString(",").takeUnless { it.isNullOrBlank() } ?: "uid:${Binder.getCallingUid()}"
+        }.getOrDefault("unknown")
+        Log.i("SoundStickerPacks", "$event caller=$caller path=${uri.path} $detail")
+    }
+
     private fun parts(uri: Uri): List<String> {
         require(uri.authority == context!!.packageName + ".packs" && uri.scheme == "content")
         val parts = uri.pathSegments
@@ -144,54 +162,67 @@ class Packs : ContentProvider() {
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
                        selectionArgs: Array<out String>?, sortOrder: String?): MatrixCursor = synchronized(PackStore) {
-        val parts = parts(uri)
-        val packs = available(parts.getOrNull(1))
-        val cursor = when (parts[0]) {
-            "metadata" -> MatrixCursor(arrayOf(
-                "sticker_pack_identifier", "sticker_pack_name", "sticker_pack_publisher", "sticker_pack_icon",
-                "android_play_store_link", "ios_app_download_link", "sticker_pack_publisher_email",
-                "sticker_pack_publisher_website", "sticker_pack_privacy_policy_website",
-                "sticker_pack_license_agreement_website","image_data_version",
-                "whatsapp_will_not_cache_stickers","animated_sticker_pack"
-            )).apply {
-                packs.forEach { d ->
-                    addRow(arrayOf<Any>(d.name,d.title(),"SoundSticker Pro","tray.png","","","","",
-                        POLICY,"",d.version(),0,if (d.name.startsWith("v")) 1 else 0))
+        traceProvider("query",uri,"projection=${projection?.joinToString(",") ?: "*"}")
+        try {
+            val parts = parts(uri)
+            val packs = available(parts.getOrNull(1))
+            val cursor = when (parts[0]) {
+                "metadata" -> MatrixCursor(arrayOf(
+                    "sticker_pack_identifier", "sticker_pack_name", "sticker_pack_publisher", "sticker_pack_icon",
+                    "android_play_store_link", "ios_app_download_link", "sticker_pack_publisher_email",
+                    "sticker_pack_publisher_website", "sticker_pack_privacy_policy_website",
+                    "sticker_pack_license_agreement_website","image_data_version",
+                    "whatsapp_will_not_cache_stickers","animated_sticker_pack"
+                )).apply {
+                    packs.forEach { d ->
+                        addRow(arrayOf<Any>(d.name,d.title(),"SoundSticker Pro","tray.png","","","","",
+                            POLICY,"",d.version(),0,if (d.name.startsWith("v")) 1 else 0))
+                    }
                 }
-            }
-            "stickers" -> MatrixCursor(arrayOf("sticker_file_name","sticker_emoji",
-                "sticker_accessibility_text","sticker_sound_file_name")).apply {
-                packs.singleOrNull()?.items()?.forEach { file ->
-                    val metadata = StickerMetadataStore.checked(file)
-                    // Android clients before 2.26.48.10 ignore this optional column.
-                    // Returning a filename cannot guarantee Business support or playback.
-                    val voice = file.voice()
-                    addRow(arrayOf(file.name,metadata.tags().joinToString(","),metadata.accessibilityText,
-                        voice?.name.orEmpty()))
+                "stickers" -> MatrixCursor(arrayOf("sticker_file_name","sticker_emoji",
+                    "sticker_accessibility_text","sticker_sound_file_name")).apply {
+                    packs.singleOrNull()?.items()?.forEach { file ->
+                        val metadata = StickerMetadataStore.checked(file)
+                        val voice = file.voice()
+                        addRow(arrayOf(file.name,metadata.tags().joinToString(","),metadata.accessibilityText,
+                            voice?.name.orEmpty()))
+                    }
                 }
+                else -> throw IllegalArgumentException()
             }
-            else -> throw IllegalArgumentException()
+            cursor.apply { setNotificationUri(context!!.contentResolver,uri) }
+            traceProvider("query-result",uri,"rows=${cursor.count} columns=${cursor.columnNames.joinToString(",")}")
+            cursor
+        } catch (failure: Throwable) {
+            traceProvider("query-failed",uri,"error=${failure.javaClass.simpleName}")
+            throw failure
         }
-        cursor.apply { setNotificationUri(context!!.contentResolver,uri) }
     }
 
     override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor = synchronized(PackStore) {
-        val parts = parts(uri)
-        require(mode == "r" && parts.first() == "stickers_asset")
-        val dir = available(parts[1]).singleOrNull() ?: throw FileNotFoundException()
-        val file = dir.child(parts[2])
-        if (!file.isFile || (file.name != "tray.png" && dir.items().none { it == file || it.voice() == file }))
-            throw FileNotFoundException()
-        // Validate the requested asset again under the same lock as pack replacement.
-        when (file.extension.lowercase()) {
-            "opus", "m4a" -> validateSound(file)
-            "webp" -> require(file.length() in 1..(if (dir.name.startsWith("v"))
-                StickerRules.MAX_ANIMATED_WEBP_BYTES else StickerRules.MAX_STATIC_WEBP_BYTES))
-            "png" -> require(file.name == "tray.png" && file.length() in 1..StickerRules.MAX_TRAY_BYTES)
-            else -> throw FileNotFoundException()
+        traceProvider("openAssetFile",uri,"mode=$mode")
+        try {
+            val parts = parts(uri)
+            require(mode == "r" && parts.first() == "stickers_asset")
+            val dir = available(parts[1]).singleOrNull() ?: throw FileNotFoundException()
+            val file = dir.child(parts[2])
+            if (!file.isFile || (file.name != "tray.png" && dir.items().none { it == file || it.voice() == file }))
+                throw FileNotFoundException()
+            // Validate the requested asset again under the same lock as pack replacement.
+            when (file.extension.lowercase()) {
+                "opus", "m4a" -> validateSound(file)
+                "webp" -> require(file.length() in 1..(if (dir.name.startsWith("v"))
+                    StickerRules.MAX_ANIMATED_WEBP_BYTES else StickerRules.MAX_STATIC_WEBP_BYTES))
+                "png" -> require(file.name == "tray.png" && file.length() in 1..StickerRules.MAX_TRAY_BYTES)
+                else -> throw FileNotFoundException()
+            }
+            val descriptor = ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY)
+            traceProvider("asset-opened",uri,"bytes=${file.length()} mime=${getType(uri)}")
+            AssetFileDescriptor(descriptor,0,file.length())
+        } catch (failure: Throwable) {
+            traceProvider("asset-failed",uri,"error=${failure.javaClass.simpleName}")
+            throw failure
         }
-        val descriptor = ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY)
-        AssetFileDescriptor(descriptor,0,file.length())
     }
 
     override fun getType(uri: Uri): String {

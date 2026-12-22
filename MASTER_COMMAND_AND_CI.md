@@ -264,3 +264,14 @@ Add tests for:
 8. Final report must include the evidence-based root cause, exact files changed, tests and CI run, exact main SHA, APK workflow/artifact link, and whether physical-device WhatsApp and WhatsApp Business tests passed or remain pending.
 
 **Important:** The previous instruction forbidding APK/AAB packaging during source-completion remains in force. This section authorizes a Debug APK only as a separate post-CI release step after all source changes are pushed and CI has passed for the exact final main commit. No AAB or Play release is requested by this sound-fix task.
+
+
+### 15.6 Source-audit findings and evidence capture
+
+The 22 December 2026 code audit traced the user's reported failure through the current audio import, MediaCodec/Opus encoder, persistence, sound-to-sticker association, pack versioning, ContentProvider, MIME types, manifest read permission and WhatsApp intent. Static comparison found the required optional column name, URI route, Opus MIME type and exported-provider read permission aligned with the current official Android sample. Do not invent a code defect or claim the issue is fixed based only on this review.
+
+A known third-party issue is documented at https://github.com/WhatsApp/stickers/issues/1185: WhatsApp Business 2.26.48.77 rejected even the official sample sound packs while regular WhatsApp 2.26.48.78 accepted them. The WhatsApp maintainer said on 21 December 2026 that the Business defect should be fixed in 2.26.49.71 or later. Another official issue, https://github.com/WhatsApp/stickers/issues/1163, documents the initial server-side rollout of sticker sounds. Keep these platform findings separate from our app's code diagnosis.
+
+The debug build now traces external ContentProvider requests without logging audio/image content. It records caller package, requested projection, returned cursor columns/row count, requested asset URI, MIME type, byte length and provider failures. An Android instrumentation test exercises a real MediaCodec Opus file through the app's ContentProvider, checks the sticker_sound_file_name mapping, verifies the descriptor bytes, replaces the sound and asserts image_data_version changes. This test must run on Android; CI compilation alone is not a runtime pass.
+
+Do not label the sound issue resolved until the user's actual WhatsApp client is identified by package and version and real playback is verified. When a debug APK is available, use Logcat tag SoundStickerPacks to check whether the client queried the sound column and opened the corresponding .opus URI. If the sound column is never requested, investigate the WhatsApp version/server rollout; if it is requested but the asset fetch fails, fix the provider error proven by these logs.

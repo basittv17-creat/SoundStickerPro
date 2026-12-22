@@ -12,14 +12,56 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: soundsticker-debug-apk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  wait-for-master-command-ci:
+    name: Require Master Command CI for this exact commit
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Wait for source verification on this SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 160); do
+            response="$(curl -fsSL \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/workflows/verify.yml/runs?head_sha=${GITHUB_SHA}&per_page=20")"
+            run="$(jq -c --arg sha "${GITHUB_SHA}" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push")] | sort_by(.run_number) | last // empty' <<< "${response}")"
+            if [ -z "${run}" ]; then
+              echo "Master Command CI has not started for ${GITHUB_SHA}; checking again."
+              sleep 10
+              continue
+            fi
+            status="$(jq -r '.status' <<< "${run}")"
+            conclusion="$(jq -r '.conclusion // ""' <<< "${run}")"
+            echo "Master Command CI for ${GITHUB_SHA}: status=${status} conclusion=${conclusion}"
+            if [ "${status}" = "completed" ]; then
+              [ "${conclusion}" = "success" ] || {
+                echo "Refusing to package: Master Command CI did not pass for this exact SHA."
+                exit 1
+              }
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Timed out waiting for Master Command CI on ${GITHUB_SHA}; no APK was built."
+          exit 1
+
   build-debug-apk:
     name: Build exactly one debug APK
+    needs: wait-for-master-command-ci
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 35
 
