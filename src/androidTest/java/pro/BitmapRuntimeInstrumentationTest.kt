@@ -38,6 +38,52 @@ class BitmapRuntimeInstrumentationTest : InstrumentationTestCase() {
         }
     }
 
+    fun testAnimatedWebpEncoderParserAndAndroidDecoderRoundTrip() {
+        val durations = listOf(120, 180)
+        val encoded = animateFrameSequence(durations) { index ->
+            Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.TRANSPARENT)
+                val color = if (index == 0) Color.RED else Color.BLUE
+                for (y in 220..291) {
+                    for (x in 220..291) setPixel(x, y, color)
+                }
+            }
+        }
+        assertTrue("Encoded animation did not meet sticker WebP limits",
+            StickerAssetInspector.isValidStickerBytes(encoded, true))
+
+        val file = File(instrumentation.targetContext.cacheDir, "animation-" + System.nanoTime() + ".webp")
+        try {
+            file.writeBytes(encoded)
+            val document = AnimatedWebpFrameParser.parse(file)
+            assertEquals(2, document.frames.size)
+            assertEquals(durations, document.frames.map { it.durationMs })
+
+            AnimatedWebpFrameSequence(file).use { sequence ->
+                val first = sequence.frameAt(0)
+                try {
+                    assertEquals(512, first.width)
+                    assertEquals(0, Color.alpha(first.getPixel(0, 0)))
+                    val center = first.getPixel(256, 256)
+                    assertTrue("First frame red content was lost", Color.red(center) > Color.blue(center))
+                } finally {
+                    first.recycle()
+                }
+
+                val second = sequence.frameAt(120)
+                try {
+                    assertEquals(0, Color.alpha(second.getPixel(0, 0)))
+                    val center = second.getPixel(256, 256)
+                    assertTrue("Second frame blue content was lost", Color.blue(center) > Color.red(center))
+                } finally {
+                    second.recycle()
+                }
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
     fun testProjectMetadataPersistsAcrossRepositoryRecreationOnDevice() {
         val context = instrumentation.targetContext
         val root = File(context.cacheDir, "project-instrumentation-" + System.nanoTime())

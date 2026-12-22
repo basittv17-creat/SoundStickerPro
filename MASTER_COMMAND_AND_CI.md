@@ -124,7 +124,7 @@ Add or improve automated tests for at least:
 - Update reminder interval and onboarding first-run/skip behavior using testable logic separated from Android UI.
 - Localization resource completeness and RTL configuration.
 
-Add Android instrumentation tests for UI and device codec behavior where practical. Do not fake device integration tests with unit tests. If no emulator or physical device is available, explicitly mark those checks as not run and provide exact manual test steps.
+Add Android instrumentation tests for UI and device codec behavior where practical. Include a real animated WebP encoder/parser/BitmapFactory round-trip with alpha, frame count and timing checks. Do not fake device integration tests with unit tests. If no emulator or physical device is available, explicitly mark those checks as not run and provide exact manual test steps.
 
 ## 10. CI — Master Command CI
 

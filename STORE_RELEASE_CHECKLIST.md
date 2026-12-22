@@ -8,6 +8,7 @@ This checklist is a release gate, not a claim that the app is already approved.
 - [ ] Confirm target SDK against the current Play Console policy on submission day.
 - [ ] Verify all bundled native libraries support 16 KB memory page sizes if native libraries are added.
 - [ ] Run Android instrumentation tests on a real emulator or phone, including WebP encoder/decoder transparency and project metadata persistence.
+- [ ] Run the animated WebP round-trip instrumentation test and verify frame timing, transparency and frame content on at least one physical Android device.
 - [ ] Test install, upgrade, uninstall and data retention on real devices.
 - [ ] Test first-run Learn/Skip onboarding and the three-dot How to use tutorial.
 - [ ] Test project thumbnails, timestamps, autosave and persistent undo/redo.
