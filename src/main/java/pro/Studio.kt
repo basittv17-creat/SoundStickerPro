@@ -133,6 +133,23 @@ class Studio:Activity(){
   dirs().forEach{d->button(File(d,"title").readText()+"  ·  "+d.items().size+"/30"){pack(d)}}
  }
  fun dirs()=filesDir.listFiles().orEmpty().filter{it.isDirectory&&File(it,"title").exists()}
+ fun projectThumbnail(layer:EditorLayer):Bitmap?{
+  val file=File(layer.source)
+  if(!file.isFile)return null
+  return runCatching{
+   if(layer.kind==LayerKind.VIDEO_FRAME){
+    val retriever=MediaMetadataRetriever()
+    try{retriever.setDataSource(file.path);retriever.getScaledFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,256,256)}finally{retriever.release()}
+   }else{
+    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+    BitmapFactory.decodeFile(file.path,bounds)
+    require(bounds.outWidth>0&&bounds.outHeight>0)
+    var sample=1
+    while(maxOf(bounds.outWidth/sample,bounds.outHeight/sample)>256)sample*=2
+    BitmapFactory.decodeFile(file.path,BitmapFactory.Options().apply{inSampleSize=sample})
+   }
+  }.getOrNull()
+ }
  fun projectGallery(){
   clear();activeProjectId=null
   label("My Projects",22f)
@@ -140,6 +157,13 @@ class Studio:Activity(){
   val projects=projectRepo.list()
   if(projects.isEmpty())label("No saved projects yet. Import media, edit it, then save as a project.")
   projects.forEach{p->
+   val thumbLayer=p.layers.firstOrNull{it.visible&&(it.kind==LayerKind.IMAGE||it.kind==LayerKind.STICKER||it.kind==LayerKind.VIDEO_FRAME)}
+   val thumbnail=thumbLayer?.let{projectThumbnail(it)}
+   if(thumbnail!=null){
+    body.addView(ImageView(this).apply{setImageBitmap(thumbnail);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(-1,dp(112)))
+   }else label("No image preview",12f)
+   val updated=java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.getDefault()).format(java.util.Date(p.updatedAt))
+   label("Last edited · "+updated,12f)
    button(p.name+" · "+p.layers.size+" layers"){openProject(p.id)}
    button("Rename · "+p.name){name{projectRepo.rename(p.id,it);projectGallery()}}
    button("Delete · "+p.name){confirm{projectRepo.delete(p.id);projectGallery()}}
