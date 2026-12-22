@@ -1,0 +1,220 @@
+package pro
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.*
+import android.net.Uri
+import com.soundsticker.studio.R.string as S
+import java.io.File
+
+fun Studio.pick(code: Int, vararg types: String) {
+    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        type = types.singleOrNull() ?: "*/*"
+        addCategory(Intent.CATEGORY_OPENABLE)
+        putExtra(Intent.EXTRA_MIME_TYPES,types)
+        putExtra(Intent.EXTRA_ALLOW_MULTIPLE,code == 3)
+    },code)
+}
+
+fun Studio.receive(code: Int, data: Intent) {
+    if (code == 3) {
+        val clip = data.clipData
+        if (clip == null || !StickerRules.isValidPackSize(clip.itemCount)) { msg(S.select_batch); return }
+        val uris = List(clip.itemCount) { checkNotNull(clip.getItemAt(it).uri) }
+        name(title=S.pack_name) { title ->
+            work({
+                PackStore.edit(filesDir,"a"+System.currentTimeMillis(),title) { stage ->
+                    val temp = stage.child("source")
+                    try {
+                        uris.forEachIndexed { i,uri ->
+                            copyUri(uri,temp,StickerRules.MAX_IMAGE_BYTES)
+                            if (animation(temp) != null) throw UnsupportedMedia()
+                            val layer = EditorLayer("batch",LayerKind.IMAGE,temp.path,fit=Fit.FIT)
+                            val file = stage.child((100+i).toString()+".webp")
+                            file.writeBytes(exportImage(listOf(layer)))
+                            StickerMetadataStore.write(file,StickerMetadata(accessibilityText=s(S.sticker)))
+                            validateSticker(file,false)
+                        }
+                        stage.refreshTray()
+                    } finally { temp.delete() }
+                }
+            }) { pack(it) }
+        }
+        return
+    }
+    val uri = checkNotNull(data.data)
+    val id = projectId
+    val destination = packId
+    val replace = if (code == 4) checkNotNull(selected) else null
+    work({
+        val video = contentResolver.getType(uri)?.startsWith("video/") == true ||
+            uri.lastPathSegment.orEmpty().substringAfterLast('.').lowercase() in setOf("mp4","mov","mkv","webm","3gp")
+        val sound = code == 2 || code == 4
+        val limit = when {
+            video -> StickerRules.MAX_VIDEO_BYTES
+            sound -> StickerRules.MAX_AUDIO_BYTES
+            else -> StickerRules.MAX_IMAGE_BYTES
+        }
+        importProject(id,s(S.untitled),destination.orEmpty(),video=video,audio=sound,replace=replace) {
+            copyUri(uri,it,limit)
+        }
+    },{ if (it is IllegalArgumentException || it is IllegalStateException) msg(S.unsupported) else report(it) }) {
+        openProject(it.id)
+    }
+}
+
+private fun Studio.copyUri(uri: Uri, dest: File, limit: Long) {
+    require(uri.scheme == "content")
+    val stream = contentResolver.openInputStream(uri) ?: throw UnsupportedMedia()
+    stream.use { it.copyLimited(dest,limit) }
+}
+
+fun Studio.importProject(id: String?, title: String, pack: String = "", original: String = "",
+                         meta: StickerMetadata = StickerMetadata(accessibilityText=s(S.sticker)),
+                         video: Boolean = false, audio: Boolean = false, replace: String? = null,
+                         voice: File? = null, write: (File) -> Unit): EditorProject {
+    val p = if (id == null) repo.create(title,pack=pack,original=original,metadata=meta) else checkNotNull(repo.load(id))
+    val added = mutableListOf<File>()
+    try {
+        fun asset() = repo.media(p.id).child("asset-"+newId()).also(added::add)
+        val file = asset()
+        write(file)
+        val key = newId()
+        fun audioLayer(source: File,linked: String = ""): EditorLayer {
+            val length = minOf(StickerRules.MAX_CLIP_MS,audioLength(source))
+            if (length < 100) throw InvalidSound()
+            return EditorLayer(newId(),LayerKind.AUDIO,source.path,length=length,linked=linked)
+        }
+        val layers = p.layers.toMutableList()
+        when {
+            audio -> {
+                val next = audioLayer(file)
+                if (replace != null) {
+                    val i = layers.indexOfFirst { it.id == replace && it.kind == LayerKind.AUDIO && !it.locked }
+                    require(i >= 0)
+                    layers[i] = next.copy(id=replace,name=layers[i].name)
+                } else layers += next
+            }
+            video -> Video(file).use { clip ->
+                clip.frame(0).recycle()
+                val still = pack.startsWith("a")
+                layers += EditorLayer(key,LayerKind.VIDEO_FRAME,file.path,fit=Fit.FIT,
+                    length=if (still) 0 else minOf(clip.duration,3000))
+                if (id == null && !still && clip.hasAudio)
+                    layers += EditorLayer(newId(),LayerKind.AUDIO,file.path,linked=key)
+            }
+            else -> {
+                val anim = animation(file)
+                if (anim == null) image(file).recycle() else Animation(anim).use { it.frame(anim.duration-1) }
+                val webp = anim != null || StickerAssetInspector.inspectWebp(file) != null
+                layers += EditorLayer(key,if (webp) LayerKind.STICKER else LayerKind.IMAGE,
+                    file.path,fit=Fit.FIT,length=anim?.duration ?: 0)
+                if (voice != null) {
+                    val copy = asset()
+                    StorageGuard.copyFile(voice,copy,StickerRules.MAX_SOUND_BYTES)
+                    layers += audioLayer(copy)
+                }
+            }
+        }
+        if (layers.count { it.motion } > 4) throw TooLarge()
+        return repo.updateLayers(p.id,layers)
+    } catch (failure: Throwable) {
+        if (id == null) repo.delete(p.id) else added.forEach { it.delete() }
+        throw failure
+    }
+}
+
+fun Studio.record() {
+    if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),7)
+        return
+    }
+    if (recorder != null) return
+    stopAudio()
+    val file = File.createTempFile("voice",".m4a",cacheDir)
+    recording = file
+    try {
+        val r = if (android.os.Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
+        recorder = r
+        r.setAudioSource(MediaRecorder.AudioSource.MIC)
+        r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+        r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+        r.setOutputFile(file.path)
+        r.setMaxDuration(StickerRules.MAX_CLIP_MS)
+        r.setOnInfoListener { source,what,_ ->
+            if (recorder === source && what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED)
+                endRecording(true)
+        }
+        r.setOnErrorListener { source,_,_ ->
+            if (recorder === source) { endRecording(false); msg(S.bad_audio) }
+        }
+        r.prepare()
+        r.start()
+        recordDialog = dialog(AlertDialog.Builder(this).setTitle(S.recording).setCancelable(false)
+            .setPositiveButton(S.stop) { _,_ -> endRecording(true) }
+            .setNegativeButton(S.cancel) { _,_ -> endRecording(false) })
+    } catch (failure: Throwable) {
+        endRecording(false)
+        file.delete()
+        throw UnsupportedMedia()
+    }
+}
+
+fun Studio.endRecording(save: Boolean) {
+    val r = recorder ?: return
+    recorder = null
+    recordDialog?.dismiss()
+    recordDialog = null
+    val file = recording ?: return r.release()
+    recording = null
+    val ok = runCatching { r.stop() }.isSuccess
+    runCatching { r.release() }
+    val id = projectId
+    if (!save || !ok || id == null || file.length() < 512) {
+        file.delete()
+        if (save) msg(S.bad_audio)
+        return
+    }
+    work({
+        try {
+            importProject(id,"",audio=true) { StorageGuard.copyFile(file,it,StickerRules.MAX_AUDIO_BYTES) }
+        } finally { file.delete() }
+    }) { openProject(id) }
+}
+
+fun Studio.stopAudio() {
+    val previous = player
+    player = null
+    runCatching { previous?.release() }
+}
+
+fun Studio.play(bytes: ByteArray, started: () -> Unit = {}) {
+    stopAudio()
+    val next = MediaPlayer()
+    player = next
+    try {
+        next.setDataSource(object : MediaDataSource() {
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+                if (position !in 0 until bytes.size.toLong()) return -1
+                val n = minOf(size,bytes.size-position.toInt())
+                bytes.copyInto(buffer,offset,position.toInt(),position.toInt()+n)
+                return n
+            }
+            override fun getSize() = bytes.size.toLong()
+            override fun close() = Unit
+        })
+        next.setOnCompletionListener { if (player === it) stopAudio() }
+        next.setOnErrorListener { p,_,_ ->
+            if (player === p) { stopAudio(); msg(S.bad_audio) }
+            true
+        }
+        next.setOnPreparedListener { p ->
+            if (player === p) runCatching { p.start(); started() }.onFailure { stopAudio(); msg(S.bad_audio) }
+        }
+        next.prepareAsync()
+    } catch (failure: Throwable) {
+        stopAudio()
+        throw InvalidSound()
+    }
+}

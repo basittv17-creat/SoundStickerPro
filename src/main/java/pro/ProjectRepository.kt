@@ -1,12 +1,13 @@
 package pro
 
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.util.Properties
+import java.util.UUID
 
-enum class LayerKind { IMAGE, VIDEO_FRAME, TEXT, STICKER, AUDIO }
+enum class LayerKind { IMAGE, VIDEO_FRAME, TEXT, STICKER, AUDIO, BACKGROUND }
+enum class Fit { LEGACY, FIT, CROP }
+enum class Alignment { LEFT, CENTER, RIGHT }
+enum class Effect { ORIGINAL, ECHO, DEEP, CHIPMUNK, ROBOT }
 
 data class EditorLayer(
     val id: String,
@@ -19,6 +20,10 @@ data class EditorLayer(
     val rotation: Float = 0f,
     val visible: Boolean = true,
     val locked: Boolean = false,
+    val name: String = "",
+    val fit: Fit = Fit.LEGACY,
+    val brightness: Int = 0,
+    val saturation: Int = 100,
     val textSize: Float = 0.085f,
     val textColor: Int = -1,
     val strokeWidth: Float = 2f,
@@ -27,354 +32,275 @@ data class EditorLayer(
     val bold: Boolean = false,
     val italic: Boolean = false,
     val fontFamily: String = "sans-serif",
-    val textAlignment: String = "CENTER"
-)
+    val textAlignment: String = "CENTER",
+    val start: Int = 0,
+    val length: Int = 0,
+    val delay: Int = 0,
+    val volume: Int = 100,
+    val effect: Effect = Effect.ORIGINAL,
+    val fade: Int = 0,
+    val linked: String = ""
+) {
+    val motion get() = kind == LayerKind.VIDEO_FRAME && length > 0 || kind == LayerKind.STICKER && length > 0
+    val visual get() = kind !in listOf(LayerKind.AUDIO, LayerKind.BACKGROUND)
+}
 
 data class EditorProject(
     val id: String,
     val name: String,
     val updatedAt: Long,
     val layers: List<EditorLayer>,
-    val canvasColor: Int = 0
+    val canvasColor: Int = 0,
+    val pack: String = "",
+    val original: String = "",
+    val metadata: StickerMetadata = StickerMetadata()
 )
 
-/** Offline project storage with a durable, bounded undo/redo journal. */
+fun newId() = UUID.randomUUID().toString()
+
+object Layers {
+    fun replace(layers: List<EditorLayer>, changed: EditorLayer): List<EditorLayer> {
+        val before = layers.single { it.id == changed.id }
+        require(!before.locked || changed == before.copy(locked = false))
+        return layers.map { if (it.id == changed.id) changed else it }
+    }
+
+    fun duplicate(layers: List<EditorLayer>, layer: EditorLayer): List<EditorLayer> {
+        require(layer in layers && layer.kind != LayerKind.BACKGROUND)
+        return layers.toMutableList().apply {
+            add(indexOf(layer) + 1, layer.copy(id = newId(), locked = false))
+        }
+    }
+
+    fun remove(layers: List<EditorLayer>, layer: EditorLayer): List<EditorLayer> {
+        require(layer in layers && !layer.locked)
+        return layers.minus(layer).map {
+            if (it.linked == layer.id) it.copy(linked = "", start = it.start + layer.start) else it
+        }
+    }
+
+    fun validate(layers: List<EditorLayer>) {
+        require(layers.size <= 100 && layers.distinctBy { it.id }.size == layers.size)
+        require(layers.count { it.kind == LayerKind.BACKGROUND } <= 1)
+        require(layers.count { it.kind == LayerKind.AUDIO } <= 8)
+        layers.forEach { l ->
+            require(l.id.matches(Regex("[A-Za-z0-9_-]{1,64}")))
+            require(l.name.length <= 80 && l.text.length <= 500 && l.source.length <= 4096)
+            require(l.x in -.5f..1.5f && l.y in -.5f..1.5f && l.rotation.isFinite() && l.scale in .05f..10f)
+            require(l.brightness in -100..100 && l.saturation in 0..200)
+            require(l.rotation in -360f..360f && l.textSize in .02f.. .30f && l.strokeWidth in 0f..12f)
+            require(l.fontFamily in listOf("sans-serif","serif","monospace"))
+            require(l.textAlignment in listOf("LEFT","CENTER","RIGHT"))
+            require(l.start in 0..StickerRules.MAX_SOURCE_MS && l.length in 0..StickerRules.MAX_CLIP_MS)
+            require(l.delay in 0 until StickerRules.MAX_CLIP_MS && l.fade in 0..2000 && l.volume in 0..200)
+            require(l.linked.isEmpty() || layers.any { it.id == l.linked && it.kind == LayerKind.VIDEO_FRAME })
+            require(".." !in l.source.split('/', '\\') && '\u0000' !in l.source)
+            if (l.kind !in listOf(LayerKind.TEXT, LayerKind.BACKGROUND)) require(l.source.isNotBlank())
+        }
+    }
+}
+
+/** A single atomic snapshot includes the journal. Read the original separate journal
+ * until the first successful write. Keep media referenced by undo and redo snapshots. */
 class ProjectRepository(private val root: File, private val historyLimit: Int = 50) {
-    private data class ProjectSnapshot(val layers: List<EditorLayer>, val canvasColor: Int)
-    private val undo = mutableMapOf<String, ArrayDeque<ProjectSnapshot>>()
-    private val redo = mutableMapOf<String, ArrayDeque<ProjectSnapshot>>()
-    private val historyLoaded = mutableSetOf<String>()
+    private data class Snapshot(val layers: List<EditorLayer>, val color: Int)
+    private fun EditorProject.snapshot() = Snapshot(layers,canvasColor)
+    private data class Journal(
+        val project: EditorProject,
+        val past: List<Snapshot> = emptyList(),
+        val future: List<Snapshot> = emptyList()
+    )
 
     init {
-        require(historyLimit in 1..200)
-        if (!root.exists()) root.mkdirs()
-        check(root.isDirectory) { "Project storage is not a directory" }
+        require(historyLimit in 1..50)
+        check(root.isDirectory || root.mkdirs())
     }
 
     private fun dir(id: String): File {
-        require(id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Invalid project identifier" }
-        return File(root, id)
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,64}")))
+        return root.child(id)
     }
 
-    @Synchronized
-    fun list(): List<EditorProject> = root.listFiles().orEmpty()
-        .filter { it.isDirectory && File(it, "project.properties").isFile }
-        .mapNotNull { load(it.name) }
-        .sortedByDescending { it.updatedAt }
+    fun media(id: String) = dir(id).child("media").also { check(it.isDirectory || it.mkdir()) }
 
     @Synchronized
-    fun create(name: String, id: String = "p" + System.currentTimeMillis()): EditorProject {
-        val safeName = name.trim().take(80).ifBlank { "Untitled project" }
+    fun list(): List<EditorProject> = checkNotNull(root.listFiles()).filter {
+        it.isDirectory && it.name.matches(Regex("[A-Za-z0-9_-]{1,64}"))
+    }.mapNotNull { load(it.name) }.sortedByDescending { it.updatedAt }
+
+    @Synchronized
+    fun create(name: String, id: String = "p" + newId(), pack: String = "", original: String = "",
+               metadata: StickerMetadata = StickerMetadata()): EditorProject {
         val folder = dir(id)
-        require(!folder.exists()) { "Project already exists" }
-        check(folder.mkdirs()) { "Cannot create project folder" }
-        val project = EditorProject(id, safeName, System.currentTimeMillis(), emptyList())
-        write(project)
-        ensureHistory(id)
-        persistHistory(id)
-        return project
+        require(!folder.exists())
+        check(folder.mkdir())
+        return try {
+            commit(Journal(EditorProject(id, name.trim().take(80).ifBlank { "Untitled project" },
+                System.currentTimeMillis(), emptyList(), 0, pack, original, metadata)))
+        } catch (failure: Throwable) {
+            folder.deleteRecursively()
+            throw failure
+        }
     }
 
     @Synchronized
     fun load(id: String): EditorProject? {
         val folder = dir(id)
-        val file = File(folder, "project.properties")
-        if (!file.isFile) return null
-
-        readProject(file, id)?.let { return it }
-
-        val backup = File(folder, "project.properties.bak")
-        val recovered = readProject(backup, id) ?: return null
-        runCatching { restoreBackup(backup, file) }
-        return recovered
-    }
-
-    private fun readProject(file: File, id: String): EditorProject? {
-        if (!file.isFile) return null
-        return runCatching {
-            val properties = Properties()
-            file.inputStream().use(properties::load)
-            val count = properties.getProperty("layer.count", "0").toInt()
-            require(count in 0..100) { "Invalid project layer count" }
-            val layers = (0 until count).map { index ->
-                readLayer(properties, "layer.$index.")
-            }
-            validateLayers(layers)
-            val name = properties.getProperty("name", "Untitled project").trim().take(80)
-            require(name.isNotBlank()) { "Project name is missing" }
-            val updated = properties.getProperty("updatedAt", "0").toLong()
-            require(updated >= 0L) { "Invalid project timestamp" }
-            val canvasColor = properties.getProperty("canvasColor", "0").toIntOrNull() ?: 0
-            EditorProject(id, name, updated, layers, canvasColor)
-        }.getOrNull()
-    }
-
-    private fun restoreBackup(backup: File, destination: File) {
-        val staged = File(destination.parentFile, destination.name + ".restore.tmp")
-        try {
-            FileOutputStream(staged).use { output ->
-                backup.inputStream().use { input -> input.copyTo(output) }
-                output.flush()
-                output.fd.sync()
-            }
-            try {
-                Files.move(staged.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                Files.move(staged.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
-        } finally {
-            if (staged.exists()) staged.delete()
-        }
-    }
-
-    @Synchronized
-    fun save(project: EditorProject) {
-        validateLayers(project.layers)
-        write(project.copy(updatedAt = System.currentTimeMillis()))
+        return runCatching { read(folder, false)?.project }.getOrNull()
     }
 
     @Synchronized
     fun setCanvasColor(id: String, color: Int): EditorProject {
-        val current = load(id) ?: error("Project not found")
-        if (current.canvasColor == color) return current
-        ensureHistory(id)
-        val history = undo.getOrPut(id) { ArrayDeque() }
-        history.addLast(ProjectSnapshot(current.layers.toList(), current.canvasColor))
-        while (history.size > historyLimit) history.removeFirst()
-        redo.getOrPut(id) { ArrayDeque() }.clear()
-        write(current.copy(canvasColor = color, updatedAt = System.currentTimeMillis()))
-        persistHistory(id)
-        return load(id)!!
+        val state = checkNotNull(read(dir(id)))
+        if (state.project.canvasColor == color) return state.project
+        return commit(Journal(state.project.copy(canvasColor=color),
+            (state.past + state.project.snapshot()).takeLast(historyLimit)))
     }
 
     @Synchronized
     fun rename(id: String, name: String): EditorProject {
-        val current = load(id) ?: error("Project not found")
-        val updated = current.copy(name = name.trim().take(80).ifBlank { "Untitled project" })
-        save(updated)
-        return load(id)!!
+        require(name.isNotBlank())
+        val state = checkNotNull(read(dir(id)))
+        return commit(state.copy(project = state.project.copy(name = name.trim().take(80))))
     }
 
     @Synchronized
-    fun delete(id: String): Boolean {
-        undo.remove(id)
-        redo.remove(id)
-        historyLoaded.remove(id)
-        return dir(id).deleteRecursively()
-    }
+    fun delete(id: String): Boolean = dir(id).deleteRecursively()
 
     @Synchronized
     fun updateLayers(id: String, layers: List<EditorLayer>): EditorProject {
-        validateLayers(layers)
-        val current = load(id) ?: error("Project not found")
-        if (current.layers == layers) return current
-        ensureHistory(id)
-        val u = undo.getOrPut(id) { ArrayDeque() }
-        u.addLast(ProjectSnapshot(current.layers.toList(), current.canvasColor))
-        while (u.size > historyLimit) u.removeFirst()
-        redo.getOrPut(id) { ArrayDeque() }.clear()
-        write(current.copy(layers = layers.toList(), updatedAt = System.currentTimeMillis()))
-        persistHistory(id)
-        return load(id)!!
+        Layers.validate(layers)
+        val state = checkNotNull(read(dir(id)))
+        if (state.project.layers == layers) return state.project
+        return commit(Journal(state.project.copy(layers = layers.toList()),
+            (state.past + listOf(state.project.snapshot())).takeLast(historyLimit)))
     }
 
     @Synchronized
-    fun undo(id: String): EditorProject? {
-        val current = load(id) ?: return null
-        ensureHistory(id)
-        val previous = undo[id]?.removeLastOrNull() ?: return current
-        redo.getOrPut(id) { ArrayDeque() }.addLast(ProjectSnapshot(current.layers.toList(), current.canvasColor))
-        write(current.copy(layers = previous.layers, canvasColor = previous.canvasColor, updatedAt = System.currentTimeMillis()))
-        persistHistory(id)
-        return load(id)
-    }
+    fun undo(id: String): EditorProject? = move(id, true)
 
     @Synchronized
-    fun redo(id: String): EditorProject? {
-        val current = load(id) ?: return null
-        ensureHistory(id)
-        val next = redo[id]?.removeLastOrNull() ?: return current
-        undo.getOrPut(id) { ArrayDeque() }.addLast(ProjectSnapshot(current.layers.toList(), current.canvasColor))
-        while ((undo[id]?.size ?: 0) > historyLimit) undo.getValue(id).removeFirst()
-        write(current.copy(layers = next.layers, canvasColor = next.canvasColor, updatedAt = System.currentTimeMillis()))
-        persistHistory(id)
-        return load(id)
+    fun redo(id: String): EditorProject? = move(id, false)
+
+    private fun move(id: String, back: Boolean): EditorProject? {
+        val state = read(dir(id)) ?: return null
+        val from = if (back) state.past else state.future
+        val to = if (back) state.future else state.past
+        val layers = from.lastOrNull() ?: return state.project
+        val pushed = (to + listOf(state.project.snapshot())).takeLast(historyLimit)
+        val popped = from.dropLast(1)
+        return commit(Journal(state.project.copy(layers = layers.layers, canvasColor = layers.color),
+            if (back) popped else pushed, if (back) pushed else popped))
     }
 
     @Synchronized
     fun reorder(id: String, orderedIds: List<String>): EditorProject {
-        val current = load(id) ?: error("Project not found")
-        require(orderedIds.size == current.layers.size)
-        require(orderedIds.toSet() == current.layers.map { it.id }.toSet())
-        val byId = current.layers.associateBy { it.id }
+        val layers = checkNotNull(load(id)).layers
+        val byId = layers.associateBy { it.id }
+        require(orderedIds.size == layers.size && orderedIds.toSet() == byId.keys)
         return updateLayers(id, orderedIds.map { byId.getValue(it) })
     }
 
-    private fun validateLayers(layers: List<EditorLayer>) {
-        require(layers.size <= 100) { "A project can contain at most 100 layers" }
-        require(layers.map { it.id }.distinct().size == layers.size) { "Layer identifiers must be unique" }
-        layers.forEach { layer ->
-            require(layer.id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Invalid layer identifier" }
-            require(layer.source.length <= 4096) { "Layer source is too long" }
-            require(layer.text.length <= 500) { "Layer text is too long" }
-            require(layer.kind == LayerKind.TEXT || layer.source.isNotBlank()) { "Media layers need a source" }
-            require(layer.x.isFinite() && layer.y.isFinite() && layer.scale.isFinite() && layer.rotation.isFinite())
-            require(layer.x in -0.5f..1.5f && layer.y in -0.5f..1.5f) { "Layer position is outside canvas bounds" }
-            require(layer.scale in 0.05f..10f)
-            require(layer.rotation in -360f..360f) { "Layer rotation must be between -360 and 360 degrees" }
-            require(layer.textSize.isFinite() && layer.textSize in 0.02f..0.30f) { "Text size must be between 2% and 30%" }
-            require(layer.strokeWidth.isFinite() && layer.strokeWidth in 0f..12f) { "Text outline width must be between 0 and 12" }
-            require(layer.fontFamily in setOf("sans-serif", "serif", "monospace")) { "Unsupported font family" }
-            require(layer.textAlignment in setOf("LEFT", "CENTER", "RIGHT")) { "Unsupported text alignment" }
+    private fun properties(file: File) = Properties().apply {
+        require(file.length() <= 24L * 1024 * 1024)
+        file.inputStream().buffered().use { load(it) }
+    }
+
+    private fun read(folder: File, history: Boolean = true): Journal? {
+        val file = folder.child("project.properties")
+        val backup = folder.child("project.properties.bak")
+        if (!file.exists() && !backup.exists()) return null
+        return try { parse(folder,file,history) } catch (e: Exception) {
+            if (!backup.isFile) throw e
+            val recovered = parse(folder,backup,history)
+            file.atomic { out -> backup.inputStream().use { it.copyTo(out) } }
+            recovered
         }
     }
 
-    private fun readLayer(p: Properties, prefix: String): EditorLayer {
-        val layer = EditorLayer(
-            id = p.getProperty(prefix + "id") ?: error("Missing layer identifier"),
-            kind = LayerKind.valueOf(p.getProperty(prefix + "kind") ?: error("Missing layer kind")),
-            source = p.getProperty(prefix + "source", "").take(4096),
-            text = p.getProperty(prefix + "text", "").take(500),
-            x = p.getProperty(prefix + "x", "0.5").toFloat(),
-            y = p.getProperty(prefix + "y", "0.5").toFloat(),
-            scale = p.getProperty(prefix + "scale", "1").toFloat(),
-            rotation = p.getProperty(prefix + "rotation", "0").toFloat(),
-            visible = p.getProperty(prefix + "visible", "true").toBoolean(),
-            locked = p.getProperty(prefix + "locked", "false").toBoolean(),
-            textSize = p.getProperty(prefix + "textSize", "0.085").toFloat(),
-            textColor = p.getProperty(prefix + "textColor", "-1").toInt(),
-            strokeWidth = p.getProperty(prefix + "strokeWidth", "2").toFloat(),
-            strokeColor = p.getProperty(prefix + "strokeColor", "-16777216").toInt(),
-            shadow = p.getProperty(prefix + "shadow", "true").toBoolean(),
-            bold = p.getProperty(prefix + "bold", "false").toBoolean(),
-            italic = p.getProperty(prefix + "italic", "false").toBoolean(),
-            fontFamily = p.getProperty(prefix + "fontFamily", "sans-serif"),
-            textAlignment = p.getProperty(prefix + "textAlignment", "CENTER")
-        )
-        require(layer.x.isFinite() && layer.y.isFinite() && layer.scale.isFinite() && layer.rotation.isFinite())
-        require(layer.scale in 0.05f..10f)
-        require(layer.id.matches(Regex("[A-Za-z0-9_-]{1,64}")))
-        require(layer.textSize.isFinite() && layer.textSize in 0.02f..0.30f)
-        require(layer.strokeWidth.isFinite() && layer.strokeWidth in 0f..12f)
-        require(layer.fontFamily in setOf("sans-serif", "serif", "monospace"))
-        require(layer.textAlignment in setOf("LEFT", "CENTER", "RIGHT"))
-        return layer
-    }
-
-    private fun ensureHistory(id: String) {
-        if (!historyLoaded.add(id)) return
-        val file = File(dir(id), "history.properties")
-        val p = Properties()
-        if (file.isFile) runCatching { file.inputStream().use(p::load) }
-        val undoStack = ArrayDeque<ProjectSnapshot>()
-        val redoStack = ArrayDeque<ProjectSnapshot>()
-        val currentCanvasColor = load(id)?.canvasColor ?: 0
-        fun readStack(name: String, target: ArrayDeque<ProjectSnapshot>) {
-            val count = p.getProperty("$name.count", "0").toIntOrNull()?.coerceIn(0, historyLimit) ?: 0
-            for (index in 0 until count) {
-                runCatching {
-                    val layerCount = p.getProperty("$name.$index.count", "0").toInt().coerceIn(0, 100)
-                    val snapshot = (0 until layerCount).map { layerIndex ->
-                        readLayer(p, "$name.$index.layer.$layerIndex.")
-                    }
-                    validateLayers(snapshot)
-                    val canvasColor = p.getProperty("$name.$index.canvasColor", currentCanvasColor.toString())
-                        .toIntOrNull() ?: currentCanvasColor
-                    target.addLast(ProjectSnapshot(snapshot, canvasColor))
-                }
+    private fun parse(folder: File, file: File, history: Boolean): Journal {
+        val p = properties(file)
+        fun layers(data: Properties, key: String): List<EditorLayer> {
+            val count = data.getProperty(key + "count").toInt()
+            require(count in 0..100)
+            val prefix = if (key == "layer.") key else key + "layer."
+            return List(count) { index ->
+                fun value(k: String, default: String = "") = data.getProperty("$prefix$index.$k", default)
+                EditorLayer(
+                    value("id"), LayerKind.valueOf(value("kind")), value("source"), value("text"),
+                    value("x","0.5").toFloat(), value("y","0.5").toFloat(), value("scale","1").toFloat(),
+                    value("rotation","0").toFloat(), value("visible","true").toBooleanStrict(),
+                    value("locked","false").toBooleanStrict(), value("name"), Fit.valueOf(value("fit","LEGACY")),
+                    value("brightness","0").toInt(), value("saturation","100").toInt(), value("textSize","0.085").toFloat(),
+                    value("textColor","-1").toInt(),value("strokeWidth","2").toFloat(),
+                    value("strokeColor","-16777216").toInt(),value("shadow","true").toBooleanStrict(),
+                    value("bold","false").toBooleanStrict(),value("italic","false").toBooleanStrict(),
+                    value("fontFamily","sans-serif"),value("textAlignment","CENTER"), value("start","0").toInt(), value("length","0").toInt(),
+                    value("delay","0").toInt(), value("volume","100").toInt(),
+                    Effect.valueOf(value("effect","ORIGINAL")), value("fade","0").toInt(), value("linked")
+                )
+            }.also(Layers::validate)
+        }
+        val project = EditorProject(folder.name, p.getProperty("name").take(80), p.getProperty("updatedAt").toLong(),
+            layers(p, "layer."), p.getProperty("canvasColor","0").toInt(), p.getProperty("pack",""), p.getProperty("original",""),
+            StickerMetadata(p.getProperty("emoji","😊"), p.getProperty("description","Sound sticker")))
+        if (!history) return Journal(project)
+        val legacy = folder.child("history.properties")
+        val data = if (!p.containsKey("undo.count") && legacy.isFile) properties(legacy) else p
+        fun stack(key: String): List<Snapshot> {
+            val n = data.getProperty("$key.count","0").toInt()
+            require(n in 0..200)
+            return (maxOf(0, n - historyLimit) until n).map {
+                Snapshot(layers(data, "$key.$it."),data.getProperty("$key.$it.canvasColor",project.canvasColor.toString()).toInt())
             }
         }
-        readStack("undo", undoStack)
-        readStack("redo", redoStack)
-        undo[id] = undoStack
-        redo[id] = redoStack
+        return Journal(project, stack("undo"), stack("redo"))
     }
 
-    private fun persistHistory(id: String) {
+    private fun commit(state: Journal): EditorProject {
+        val project = state.project.copy(updatedAt = maxOf(System.currentTimeMillis(), state.project.updatedAt + 1))
         val p = Properties()
-        fun writeStack(name: String, stack: ArrayDeque<ProjectSnapshot>) {
-            val snapshots = stack.toList().takeLast(historyLimit)
-            p.setProperty("$name.count", snapshots.size.toString())
-            snapshots.forEachIndexed { snapshotIndex, snapshot ->
-                p.setProperty("$name.$snapshotIndex.count", snapshot.layers.size.toString())
-                p.setProperty("$name.$snapshotIndex.canvasColor", snapshot.canvasColor.toString())
-                snapshot.layers.forEachIndexed { layerIndex, layer ->
-                    writeLayer(p, "$name.$snapshotIndex.layer.$layerIndex.", layer)
-                }
+        p["name"] = project.name
+        p["updatedAt"] = project.updatedAt.toString()
+        p["canvasColor"] = project.canvasColor.toString()
+        p["pack"] = project.pack
+        p["original"] = project.original
+        p["emoji"] = project.metadata.emoji
+        p["description"] = project.metadata.accessibilityText
+        fun write(key: String, layers: List<EditorLayer>) {
+            p[key + "count"] = layers.size.toString()
+            val prefix = if (key == "layer.") key else key + "layer."
+            layers.forEachIndexed { index, l ->
+                fun set(k: String, v: Any) { p["$prefix$index.$k"] = v.toString() }
+                set("id", l.id); set("kind", l.kind); set("source", l.source); set("text", l.text)
+                set("x", l.x); set("y", l.y); set("rotation", l.rotation); set("scale", l.scale)
+                set("visible", l.visible); set("locked", l.locked); set("name", l.name)
+                set("fit", l.fit); set("brightness", l.brightness); set("saturation", l.saturation)
+                set("textSize",l.textSize); set("textColor",l.textColor); set("strokeWidth",l.strokeWidth)
+                set("strokeColor",l.strokeColor); set("bold",l.bold); set("italic",l.italic)
+                set("fontFamily",l.fontFamily); set("textAlignment",l.textAlignment)
+                set("shadow", l.shadow); set("start", l.start)
+                set("length", l.length); set("delay", l.delay); set("volume", l.volume)
+                set("effect", l.effect); set("fade", l.fade); set("linked", l.linked)
             }
         }
-        writeStack("undo", undo[id] ?: ArrayDeque())
-        writeStack("redo", redo[id] ?: ArrayDeque())
-        atomicProperties(File(dir(id), "history.properties"), p)
-    }
-
-    private fun writeLayer(p: Properties, prefix: String, layer: EditorLayer) {
-        p.setProperty(prefix + "id", layer.id)
-        p.setProperty(prefix + "kind", layer.kind.name)
-        p.setProperty(prefix + "source", layer.source)
-        p.setProperty(prefix + "text", layer.text)
-        p.setProperty(prefix + "x", layer.x.toString())
-        p.setProperty(prefix + "y", layer.y.toString())
-        p.setProperty(prefix + "scale", layer.scale.toString())
-        p.setProperty(prefix + "rotation", layer.rotation.toString())
-        p.setProperty(prefix + "visible", layer.visible.toString())
-        p.setProperty(prefix + "locked", layer.locked.toString())
-        p.setProperty(prefix + "textSize", layer.textSize.toString())
-        p.setProperty(prefix + "textColor", layer.textColor.toString())
-        p.setProperty(prefix + "strokeWidth", layer.strokeWidth.toString())
-        p.setProperty(prefix + "strokeColor", layer.strokeColor.toString())
-        p.setProperty(prefix + "shadow", layer.shadow.toString())
-        p.setProperty(prefix + "bold", layer.bold.toString())
-        p.setProperty(prefix + "italic", layer.italic.toString())
-        p.setProperty(prefix + "fontFamily", layer.fontFamily)
-        p.setProperty(prefix + "textAlignment", layer.textAlignment)
-    }
-
-    private fun write(project: EditorProject) {
-        validateLayers(project.layers)
+        write("layer.", project.layers)
+        mapOf("undo" to state.past, "redo" to state.future).forEach { (key, stack) ->
+            p["$key.count"] = stack.size.toString()
+            stack.forEachIndexed { i, snapshot ->
+                p["$key.$i.canvasColor"] = snapshot.color.toString()
+                write("$key.$i.",snapshot.layers) }
+        }
         val folder = dir(project.id)
-        if (!folder.exists()) check(folder.mkdirs())
-        val p = Properties()
-        p.setProperty("name", project.name.take(80))
-        p.setProperty("updatedAt", project.updatedAt.toString())
-        p.setProperty("canvasColor", project.canvasColor.toString())
-        p.setProperty("layer.count", project.layers.size.toString())
-        project.layers.forEachIndexed { i, layer -> writeLayer(p, "layer.$i.", layer) }
-        atomicProperties(File(folder, "project.properties"), p)
-    }
-
-    private fun atomicProperties(target: File, properties: Properties) {
-        val temp = File(target.parentFile, target.name + ".tmp")
-        val backup = File(target.parentFile, target.name + ".bak")
-        val backupTemp = File(target.parentFile, target.name + ".bak.tmp")
-        try {
-            FileOutputStream(temp).use { stream ->
-                properties.store(stream, "SoundSticker Pro offline data")
-                stream.flush()
-                stream.fd.sync()
-            }
-
-            if (target.isFile) {
-                FileOutputStream(backupTemp).use { output ->
-                    target.inputStream().use { input -> input.copyTo(output) }
-                    output.flush()
-                    output.fd.sync()
-                }
-                try {
-                    Files.move(backupTemp.toPath(), backup.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                    Files.move(backupTemp.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                }
-            }
-
-            try {
-                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
-        } finally {
-            if (temp.exists()) temp.delete()
-            if (backupTemp.exists()) backupTemp.delete()
+        val target = folder.child("project.properties")
+        if (target.isFile) folder.child("project.properties.bak").atomic { out ->
+            target.inputStream().use { it.copyTo(out) }
         }
+        target.atomic { p.store(it, "SoundSticker Pro") }
+        folder.child("history.properties").delete()
+        val referenced = (state.past + state.future + project.snapshot()).flatMap { it.layers }.map { it.source }.toSet()
+        folder.child("media").listFiles()?.filter { it.name.startsWith("asset-") && it.path !in referenced }
+            ?.forEach { it.delete() }
+        return project
     }
 }

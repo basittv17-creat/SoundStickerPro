@@ -1,0 +1,91 @@
+package pro
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.CancellationException
+
+class EditingTest {
+    private fun sandbox(block: (File) -> Unit) {
+        val root = Files.createTempDirectory("editor").toFile()
+        try { block(root) } finally { root.deleteRecursively() }
+    }
+
+    @Test fun journalRetainsFiftyStepsAndBranches() = sandbox { root ->
+        val repo = ProjectRepository(root)
+        val p = repo.create("name")
+        val layer = EditorLayer("t",LayerKind.TEXT,"",textSize=.15f,shadow=false,strokeWidth=3f,fontFamily="monospace")
+        repeat(55) { repo.updateLayers(p.id,listOf(layer.copy(text=it.toString()))) }
+        repeat(50) { ProjectRepository(root).undo(p.id) }
+        assertEquals("4",repo.undo(p.id)!!.layers.single().text)
+        assertEquals("5",repo.redo(p.id)!!.layers.single().text)
+        repo.updateLayers(p.id,listOf(layer))
+        assertEquals(layer,ProjectRepository(root).redo(p.id)!!.layers.single())
+        assertEquals("changed",repo.rename(p.id,"changed").name)
+        assertTrue(repo.delete(p.id))
+        assertNull(repo.load(p.id))
+    }
+
+    @Test fun lockDuplicateDeleteAndInvalidState() = sandbox { root ->
+        val repo = ProjectRepository(root)
+        val p = repo.create("locked")
+        val l = EditorLayer("a",LayerKind.IMAGE,"image",locked=true)
+        val layers = listOf(l)
+        assertThrows(IllegalArgumentException::class.java) { Layers.remove(layers,l) }
+        assertThrows(IllegalArgumentException::class.java) { Layers.replace(layers,l.copy(x=1f)) }
+        val copied = Layers.duplicate(layers,l)
+        assertNotEquals(l.id,copied.last().id)
+        assertEquals(layers,Layers.remove(copied,copied.last()))
+        repo.updateLayers(p.id,copied)
+        for (bad in listOf(l.copy(source="../outside"),l.copy(x=Float.NaN),l.copy(textSize=0f))) {
+            assertThrows(IllegalArgumentException::class.java) { repo.updateLayers(p.id,listOf(bad)) }
+        }
+        assertEquals(copied,repo.load(p.id)!!.layers)
+    }
+
+    @Test fun storageFailuresAndCancellationPreserveOriginal() = sandbox { root ->
+        val file = File(root,"original").apply { writeText("ok") }
+        assertThrows(StorageFull::class.java) { "payload".byteInputStream().copyLimited(file,20) { 1L } }
+        assertThrows(TooLarge::class.java) { "payload".byteInputStream().copyLimited(file,1) }
+        assertThrows(CancellationException::class.java) { file.atomic { throw CancellationException() } }
+        assertEquals("ok",file.readText())
+        assertEquals(1,root.list()!!.size)
+        val dir = PackStore.edit(root,"a1","pack") { it.child("1.webp").writeText("first") }
+        val version = dir.version()
+        assertThrows(InvalidSound::class.java) {
+            PackStore.edit(root,"a1") { it.child("1.webp").writeText("replacement"); throw InvalidSound() }
+        }
+        assertEquals("first",dir.child("1.webp").readText())
+        assertEquals(version,dir.version())
+        assertThrows(CancellationException::class.java) {
+            PackStore.edit(root,"v2","batch") { throw CancellationException() }
+        }
+        assertFalse(root.child("v2").exists())
+        PackStore.edit(root,"a1","new title") {}
+        assertNotEquals(version,dir.version())
+    }
+
+    @Test fun corruptMetadataAndSymlinks() = sandbox { root ->
+        val file = root.child("1.webp").apply { writeText("ok") }
+        val sidecar = root.child("1.meta").apply { writeText("emoji=x") }
+        assertEquals(StickerMetadata(),StickerMetadataStore.read(file))
+        assertThrows(IllegalArgumentException::class.java) { StickerMetadata("🙂🙂🙂🙂").tags() }
+        assertEquals(listOf("❤️","👩‍🍳"),StickerMetadata("❤️👩‍🍳").tags())
+        sidecar.delete()
+        Files.createSymbolicLink(sidecar.toPath(),file.toPath())
+        assertThrows(IllegalArgumentException::class.java) { StickerMetadataStore.write(file,StickerMetadata()) }
+        assertThrows(IllegalArgumentException::class.java) { root.child("../outside") }
+        assertEquals("ok",file.readText())
+    }
+
+    @Test fun onboardingAndFiveDays() {
+        assertTrue(Reminders.offerTour(false,null))
+        assertFalse(Reminders.offerTour(true,null))
+        assertFalse(Reminders.offerTour(false,0))
+        assertTrue(Reminders.due(0,1))
+        assertFalse(Reminders.due(1,Reminders.INTERVAL))
+        assertTrue(Reminders.due(1,Reminders.INTERVAL+1))
+        assertFalse(Reminders.due(100,50))
+    }
+}

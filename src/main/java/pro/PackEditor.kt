@@ -1,0 +1,207 @@
+package pro
+
+import android.app.AlertDialog
+import android.content.*
+import android.graphics.ImageDecoder
+import android.graphics.drawable.Animatable
+import android.net.Uri
+import android.provider.MediaStore
+import android.widget.ImageView
+import com.soundsticker.studio.R.string as S
+import java.io.File
+import java.nio.ByteBuffer
+
+enum class Export { PREVIEW, PACK, PROJECT, REPLACE }
+
+private data class Rendered(val image: ByteArray, val sound: ByteArray?, val animated: Boolean)
+
+fun Studio.export(p: EditorProject, action: Export, title: String = "") {
+    if (p.layers.none { it.visual && it.visible }) { msg(S.need_image); return }
+    work({
+        val image = exportImage(p.scene())
+        Rendered(image,renderAudio(p.layers),Webp.parse(image).animated)
+    },{ if (it is IllegalArgumentException || it is IllegalStateException) msg(S.unsupported) else report(it) }) { out ->
+        when (action) {
+            Export.PREVIEW -> preview(out)
+            Export.PROJECT -> work({
+                val voice = out.sound?.let { bytes ->
+                    File.createTempFile("rendered",".opus",cacheDir).also { it.atomic { stream -> stream.write(bytes) } }
+                }
+                try { importProject(null,title,meta=p.metadata,voice=voice) { it.writeBytes(out.image) } }
+                finally { voice?.delete() }
+            }) { openProject(it.id) }
+            else -> saveTo(p,out,action == Export.REPLACE)
+        }
+    }
+}
+
+private fun Studio.preview(out: Rendered) {
+    work({ ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(out.image))) }) { drawable ->
+        val view = ImageView(this).apply {
+            contentDescription = s(S.preview)
+            setImageDrawable(drawable)
+            adjustViewBounds = true
+            minimumHeight = dp(260)
+        }
+        val d = dialog(AlertDialog.Builder(this).setView(view).setPositiveButton(S.close,null)
+            .setNeutralButton(S.preview,null))
+        fun start() {
+            val animation = drawable as? Animatable
+            animation?.stop()
+            if (out.sound == null) animation?.start() else play(out.sound) { animation?.start() }
+        }
+        view.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) = Unit
+            override fun onViewDetachedFromWindow(v: android.view.View) {
+                (drawable as? Animatable)?.stop()
+                stopAudio()
+            }
+        })
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { safe { start() } }
+        start()
+    }
+}
+
+private fun Studio.saveTo(p: EditorProject, out: Rendered, replace: Boolean) {
+    val prefix = if (out.animated) "v" else "a"
+    val packs = PackStore.list(filesDir)
+    val matching = packs.filter { it.name.startsWith(prefix) && (replace ||
+        it.items().size < StickerRules.MAX_STICKERS_PER_PACK) }
+    fun publish(id: String, title: String? = null) {
+        work({
+            PackStore.edit(filesDir,id,title) { stage ->
+                val file = stage.child(if (replace) p.original else System.currentTimeMillis().toString()+".webp")
+                if (replace) require(file.isFile) else require(!file.exists())
+                val meta = if (replace) StickerMetadataStore.checked(file) else p.metadata
+                file.writeBytes(out.image)
+                file.voice()?.let { check(it.delete()) }
+                out.sound?.let { file.sound().writeBytes(it) }
+                StickerMetadataStore.write(file,meta)
+                validateSticker(file,out.animated)
+                stage.refreshTray()
+            }
+        }) { pack(it) }
+    }
+    if (matching.any { it.name == p.pack }) { publish(p.pack); return }
+    if (replace) { msg(S.pack_limit); return }
+    if (p.pack.isNotBlank()) msg(S.pack_limit)
+    val names = matching.map { it.title() }.toMutableList()
+    if (packs.size < StickerRules.MAX_PACKS) names += s(S.new_pack)
+    if (names.isEmpty()) { msg(S.pack_limit); return }
+    choose(s(S.save_pack),names) {
+        if (it == matching.size) name(title=S.pack_name) { title -> publish(prefix+System.currentTimeMillis(),title) }
+        else publish(matching[it].name)
+    }
+}
+
+fun Studio.pack(dir: File) {
+    clear("pack")
+    packId = dir.name
+    val items = dir.items()
+    label(dir.title(),22f)
+    label(s(if (dir.name.startsWith("v")) S.animated_pack else S.static_pack)+" · "+items.size)
+    if (!StickerRules.isValidPackSize(items.size)) label(s(S.minimum))
+    else {
+        label(s(S.wa_note),14f)
+        val options = listOf(S.whatsapp to "com.whatsapp",S.business to "com.whatsapp.w4b")
+        val buttons = options.mapIndexed { i,(label,pkg) ->
+            button(label) {
+                val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").setPackage(pkg)
+                    .putExtra("sticker_pack_id",dir.name)
+                    .putExtra("sticker_pack_name",dir.title())
+                    .putExtra("sticker_pack_authority","$packageName.packs")
+                runCatching { startActivityForResult(intent,41+i) }.onFailure { msg(S.wa_error) }
+            }.apply { isEnabled = false; alpha = .45f }
+        }
+        work({ validatePack(dir) },{ msg(S.pack_invalid) }) {
+            buttons.forEach { it.isEnabled = true; it.alpha = 1f }
+        }
+    }
+    if (items.size < StickerRules.MAX_STICKERS_PER_PACK) button(S.add_another) {
+        if (dir.name.startsWith("v")) pick(1,"video/*","image/webp") else pick(1,"image/*")
+    }
+    button(S.rename) { name(dir.title(),S.pack_name) { title ->
+        work({ PackStore.edit(filesDir,dir.name,title) {} }) { pack(it) }
+    } }
+    button(S.home) { home() }
+    items.forEachIndexed { index,file ->
+        val meta = StickerMetadataStore.read(file)
+        val voice = file.voice()
+        val iv = ImageView(this)
+        body.addView(iv,-1,dp(150))
+        thumbnail(iv,meta.accessibilityText) { image(file,224,true) }
+        button("${index+1} · ${meta.emoji} · ${meta.accessibilityText}") {
+            choose(s(S.details),listOf(S.preview,S.details,S.copy,S.gallery,S.share,S.delete).map(::s)) { action ->
+                when (action) {
+                    0 -> work({
+                        validateSticker(file,dir.name.startsWith("v"))
+                        Rendered(file.readBytes(),voice?.readBytes(),dir.name.startsWith("v"))
+                    }) { preview(it) }
+                    1 -> Form().run {
+                        val emoji = field(S.emoji,meta.emoji)
+                        val desc = field(S.description,meta.accessibilityText)
+                        show(S.details) {
+                            val updated = StickerMetadata(emoji.text.toString().trim(),desc.text.toString().trim()).checked()
+                            work({ PackStore.edit(filesDir,dir.name) { stage ->
+                                StickerMetadataStore.write(stage.child(file.name),updated)
+                            } }) { pack(it) }
+                        }
+                    }
+                    2 -> work({
+                        importProject(null,dir.title(),dir.name,file.name,meta,voice=voice) {
+                            StorageGuard.copyFile(file,it,StickerRules.MAX_ANIMATED_WEBP_BYTES)
+                        }
+                    }) { openProject(it.id) }
+                    3,4 -> gallery(file,action == 4)
+                    else -> confirm {
+                        work({ PackStore.edit(filesDir,dir.name) { stage ->
+                            val item = stage.child(file.name)
+                            item.voice()?.let { check(it.delete()) }
+                            StickerMetadataStore.delete(item)
+                            check(item.delete())
+                            stage.refreshTray()
+                        } }) { pack(it) }
+                    }
+                }
+            }
+        }
+        if (voice != null) {
+            button(S.play) { work({ validateSound(voice); voice.readBytes() }) { play(it) } }
+            button(S.stop) { stopAudio() }
+        }
+    }
+    button(s(S.delete)+" · "+dir.title()) { confirm { work({ PackStore.delete(dir) }) { home() } } }
+}
+
+private fun Studio.gallery(sticker: File, share: Boolean) {
+    work({
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME,sticker.name)
+            put(MediaStore.MediaColumns.MIME_TYPE,"image/webp")
+            put(MediaStore.MediaColumns.RELATIVE_PATH,android.os.Environment.DIRECTORY_PICTURES+"/SoundSticker Pro")
+            put(MediaStore.MediaColumns.IS_PENDING,1)
+        }
+        val uri = checkNotNull(contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values))
+        try {
+            checkNotNull(contentResolver.openOutputStream(uri,"w")).use { out ->
+                sticker.inputStream().use { it.copyTo(out) }
+            }
+            checkpoint()
+            check(contentResolver.update(uri,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null) == 1)
+            uri
+        } catch (failure: Throwable) {
+            contentResolver.delete(uri,null,null)
+            throw failure
+        }
+    }) { uri ->
+        if (share) {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/webp"
+                putExtra(Intent.EXTRA_STREAM,uri)
+                clipData = ClipData.newUri(contentResolver,s(S.sticker),uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent,s(S.share)))
+        } else msg(S.saved)
+    }
+}

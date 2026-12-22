@@ -1,0 +1,158 @@
+<resources>
+    <string name="app_name" formatted="false">SoundSticker Pro</string>
+    <string name="menu" formatted="false">Menu</string>
+    <string name="language" formatted="false">Language</string>
+    <string name="system" formatted="false">System default</string>
+    <string name="privacy" formatted="false">Privacy policy</string>
+    <string name="privacy_summary" formatted="false">Your files and voice stay on this device. Google Play checks for updates. WhatsApp can read eligible packs through the sticker provider. Saving or sharing creates a copy in Pictures. Delete projects and packs here or clear app data. Shared copies remain with their recipients.</string>
+    <string name="full_policy" formatted="false">Read full policy</string>
+    <string name="updates" formatted="false">Check for updates</string>
+    <string name="unavailable" formatted="false">Google Play is unavailable on this installation.</string>
+    <string name="current" formatted="false">No update available</string>
+    <string name="available" formatted="false">Update available</string>
+    <string name="later" formatted="false">An update is available. Open Google Play to update now.</string>
+    <string name="update" formatted="false">Update</string>
+    <string name="restart" formatted="false">Restart to finish updating</string>
+    <string name="how" formatted="false">How to use</string>
+    <string name="home" formatted="false">Home</string>
+    <string name="welcome" formatted="false">Welcome to SoundSticker Pro</string>
+    <string name="tour" formatted="false">Take a quick tour of editing, sound, projects and packs?</string>
+    <string name="learn" formatted="false">Learn now</string>
+    <string name="skip" formatted="false">Skip</string>
+    <string name="next" formatted="false">Next</string>
+    <string name="back" formatted="false">Back</string>
+    <string name="finish" formatted="false">Finish</string>
+    <string name="close" formatted="false">Close</string>
+    <string name="cancel" formatted="false">Cancel</string>
+    <string name="save" formatted="false">Save</string>
+    <string name="delete" formatted="false">Delete</string>
+    <string name="delete_confirm" formatted="false">Delete permanently?</string>
+    <string name="rename" formatted="false">Rename</string>
+    <string name="name" formatted="false">Name</string>
+    <string name="step1" formatted="false">1 / 6 · Choose a photo, a video or an existing WebP sticker. Each edit opens in an offline project.</string>
+    <string name="step2" formatted="false">2 / 6 · Drag a layer or use two fingers to resize and rotate it. Tap the selected layer button for precise controls.</string>
+    <string name="step3" formatted="false">3 / 6 · Add text or emoji. Use Layers to change style, visibility, locks and order.</string>
+    <string name="step4" formatted="false">4 / 6 · Record voice or import sound from audio or video. Edit its layer to trim, delay, fade or mute it.</string>
+    <string name="step5" formatted="false">5 / 6 · Preview the full result with sound. Save to a matching static or animated pack. Each pack needs 3–30 stickers.</string>
+    <string name="step6" formatted="false">6 / 6 · Open My packs to add to WhatsApp, save to Pictures or share a sticker image.</string>
+    <string name="create" formatted="false">Create a sound sticker</string>
+    <string name="video" formatted="false">Video to sticker</string>
+    <string name="photo" formatted="false">Photo + voice</string>
+    <string name="legacy" formatted="false">Import a WebP sticker</string>
+    <string name="batch" formatted="false">Import 3–30 still images</string>
+    <string name="projects" formatted="false">My projects</string>
+    <string name="packs" formatted="false">My packs</string>
+    <string name="blank" formatted="false">New blank project</string>
+    <string name="untitled" formatted="false">New sticker</string>
+    <string name="empty" formatted="false">Your saved projects will appear here.</string>
+    <string name="edited" formatted="false">Last edited</string>
+    <string name="autosaved" formatted="false">Saved on this device</string>
+    <string name="processing" formatted="false">Processing…</string>
+    <string name="error" formatted="false">Cannot finish this action. Check available storage and the selected file, then retry.</string>
+    <string name="invalid" formatted="false">Check the values and try again.</string>
+    <string name="space" formatted="false">Free up storage and try again.</string>
+    <string name="unsupported" formatted="false">Cannot decode or encode this media. Try a still image, a shorter WebP animation or another audio or video format.</string>
+    <string name="large" formatted="false">Media exceeds the limit. Shorten the clip or simplify the image and layers.</string>
+    <string name="bad_audio" formatted="false">No usable sound here. Check the trim range or choose another recording.</string>
+    <string name="missing" formatted="false">Some media could not be opened. Remove the damaged layer or restore its source before export.</string>
+    <string name="canvas" formatted="false">Sticker canvas. Drag a layer or pinch and rotate. Numeric controls are available in Layers.</string>
+    <string name="layers" formatted="false">Layers</string>
+    <string name="selected" formatted="false">Edit selected layer</string>
+    <string name="add_text" formatted="false">Add text or emoji</string>
+    <string name="add_media" formatted="false">Add image, sticker or video</string>
+    <string name="image" formatted="false">Image</string>
+    <string name="sticker" formatted="false">Sticker</string>
+    <string name="clip" formatted="false">Video clip</string>
+    <string name="frame" formatted="false">Still frame</string>
+    <string name="text" formatted="false">Text</string>
+    <string name="audio" formatted="false">Audio</string>
+    <string name="background" formatted="false">Background</string>
+    <string name="transparent" formatted="false">Transparent</string>
+    <string name="preview" formatted="false">Preview with sound</string>
+    <string name="save_pack" formatted="false">Save to pack</string>
+    <string name="save_project" formatted="false">Save rendered copy as project</string>
+    <string name="undo" formatted="false">Undo</string>
+    <string name="redo" formatted="false">Redo</string>
+    <string name="no_history" formatted="false">No more changes in this direction</string>
+    <string name="hide" formatted="false">Hide</string>
+    <string name="show" formatted="false">Show</string>
+    <string name="lock" formatted="false">Lock</string>
+    <string name="unlock" formatted="false">Unlock</string>
+    <string name="duplicate" formatted="false">Duplicate</string>
+    <string name="forward" formatted="false">Bring forward</string>
+    <string name="backward" formatted="false">Send backward</string>
+    <string name="edit" formatted="false">Edit</string>
+    <string name="transform" formatted="false">Position, size and rotation</string>
+    <string name="reset" formatted="false">Reset transform</string>
+    <string name="x_axis" formatted="false">Horizontal % (−50 to 150)</string>
+    <string name="y_axis" formatted="false">Vertical % (−50 to 150)</string>
+    <string name="zoom" formatted="false">Zoom % (5–1000)</string>
+    <string name="rotation" formatted="false">Rotation in degrees</string>
+    <string name="fit" formatted="false">Fit</string>
+    <string name="crop" formatted="false">Crop to fill</string>
+    <string name="inset" formatted="false">Inset</string>
+    <string name="framing" formatted="false">Framing</string>
+    <string name="brightness" formatted="false">Brightness (−100 to 100)</string>
+    <string name="saturation" formatted="false">Color saturation (0–200)</string>
+    <string name="font" formatted="false">Font</string>
+    <string name="sans" formatted="false">Sans serif</string>
+    <string name="serif" formatted="false">Serif</string>
+    <string name="mono" formatted="false">Monospace</string>
+    <string name="bold" formatted="false">Bold</string>
+    <string name="size" formatted="false">Text size (11–153 px)</string>
+    <string name="color" formatted="false">Color (#RRGGBB)</string>
+    <string name="alignment" formatted="false">Alignment</string>
+    <string name="left" formatted="false">Left</string>
+    <string name="center" formatted="false">Center</string>
+    <string name="right" formatted="false">Right</string>
+    <string name="outline" formatted="false">Outline (0–12 px)</string>
+    <string name="shadow" formatted="false">Shadow</string>
+    <string name="trim" formatted="false">Trim</string>
+    <string name="start" formatted="false">Start in ms</string>
+    <string name="duration" formatted="false">Length in ms</string>
+    <string name="delay" formatted="false">Playback delay in ms</string>
+    <string name="gain" formatted="false">Volume % (0–200)</string>
+    <string name="effect" formatted="false">Effect</string>
+    <string name="original" formatted="false">Original</string>
+    <string name="echo" formatted="false">Echo</string>
+    <string name="deep" formatted="false">Deep and slow</string>
+    <string name="chip" formatted="false">High and fast</string>
+    <string name="robot" formatted="false">Robot</string>
+    <string name="fade" formatted="false">Fade in and out (0–2000 ms)</string>
+    <string name="linked" formatted="false">Start is relative to the video trim.</string>
+    <string name="import_sound" formatted="false">Add audio or video soundtrack</string>
+    <string name="replace_audio" formatted="false">Replace sound</string>
+    <string name="mute" formatted="false">Mute</string>
+    <string name="unmute" formatted="false">Unmute</string>
+    <string name="play" formatted="false">Play sound</string>
+    <string name="stop" formatted="false">Stop</string>
+    <string name="record" formatted="false">Record voice</string>
+    <string name="recording" formatted="false">Recording up to 10 seconds…</string>
+    <string name="permission" formatted="false">Microphone permission is needed to record.</string>
+    <string name="pack_name" formatted="false">Pack name</string>
+    <string name="new_pack" formatted="false">New pack</string>
+    <string name="pack_limit" formatted="false">Pack is full or incompatible. Choose another pack.</string>
+    <string name="pack_invalid" formatted="false">Check the tray, images, sticker details and audio before adding to WhatsApp.</string>
+    <string name="minimum" formatted="false">Save at least 3 stickers to export.</string>
+    <string name="add_another" formatted="false">Add another sticker</string>
+    <string name="whatsapp" formatted="false">Add to WhatsApp</string>
+    <string name="business" formatted="false">Try WhatsApp Business</string>
+    <string name="wa_note" formatted="false">Sound needs WhatsApp for Android 2.26.48.10 or later. Earlier versions ignore it. Business support is unverified.</string>
+    <string name="wa_error" formatted="false">Pack import was not confirmed. Check the installed WhatsApp version.</string>
+    <string name="details" formatted="false">Sticker details</string>
+    <string name="emoji" formatted="false">1–3 emoji</string>
+    <string name="description" formatted="false">Accessibility description</string>
+    <string name="gallery" formatted="false">Save to Pictures</string>
+    <string name="saved" formatted="false">Saved to Pictures/SoundSticker Pro</string>
+    <string name="share" formatted="false">Share sticker image</string>
+    <string name="copy" formatted="false">Edit a copy</string>
+    <string name="replace" formatted="false">Replace original sticker</string>
+    <string name="replace_confirm" formatted="false">Replace the original image and sound in this pack?</string>
+    <string name="static_pack" formatted="false">Still stickers</string>
+    <string name="animated_pack" formatted="false">Animated stickers</string>
+    <string name="select_batch" formatted="false">Select 3–30 still images.</string>
+    <string name="need_image" formatted="false">Add a visible picture or text layer first.</string>
+    <string name="retry" formatted="false">Retry</string>
+    <string name="italic" formatted="false">Italic</string>
+    <string name="stroke_color" formatted="false">Outline color (#RRGGBB)</string>
+</resources>
