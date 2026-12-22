@@ -334,6 +334,25 @@ class Studio:Activity(){
       }.onFailure{msg(it.message?:"Could not save position")}
      }.show()
    }
+   button(t("Set scale and rotation","سائز اور زاویہ مقرر کریں","स्केल और घुमाव सेट करें")){
+    if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button}
+    val fields=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),0)}
+    val scale=EditText(this).apply{hint=t("Scale (%)","سائز (%)","स्केल (%)");inputType=8194;setText((layer.scale*100).toString())}
+    val angle=EditText(this).apply{hint=t("Rotation (degrees)","زاویہ (ڈگری)","घुमाव (डिग्री)");inputType=8194 or 4096;setText(layer.rotation.toString())}
+    fields.addView(scale);fields.addView(angle)
+    AlertDialog.Builder(this).setTitle(t("Scale and rotation","سائز اور زاویہ","स्केल और घुमाव")).setView(fields)
+     .setNegativeButton(t("Cancel","منسوخ","रद्द करें"),null)
+     .setPositiveButton(t("Save","محفوظ کریں","सेव करें")){_,_->
+      val ns=scale.text.toString().toFloatOrNull()
+      val nr=angle.text.toString().toFloatOrNull()
+      if(ns==null||nr==null||ns !in 5f..1000f||nr !in -360f..360f){msg(t("Scale: 5–1000%; rotation: -360–360°","سائز: 5–1000%؛ زاویہ: -360–360°","स्केल: 5–1000%; घुमाव: -360–360°"))}
+      else runCatching{
+       val now=projectRepo.load(id)?:error("Project not found")
+       projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id&&!it.locked)it.copy(scale=ns/100f,rotation=nr%360f)else it})
+       layerManager(id)
+      }.onFailure{msg(it.message?:"Could not save transform")}
+     }.show()
+   }
    button("Scale up"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(scale=(it.scale*1.15f).coerceAtMost(10f))else it});layerManager(id)}
    button("Scale down"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(scale=(it.scale/1.15f).coerceAtLeast(.05f))else it});layerManager(id)}
    button("Rotate 15°"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(rotation=(it.rotation+15f)%360f)else it});layerManager(id)}
