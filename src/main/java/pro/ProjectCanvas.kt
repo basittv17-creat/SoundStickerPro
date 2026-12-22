@@ -107,7 +107,7 @@ class ProjectCanvasView(
                         centerY + image.height * scale / 2f
                     )
                     canvas.drawBitmap(image, null, dst, paint)
-                    if (selectedId == layer.id) canvas.drawRoundRect(dst, 6f, 6f, selectedPaint)
+                    if (!transparentRender && selectedId == layer.id) canvas.drawRoundRect(dst, 6f, 6f, selectedPaint)
                     canvas.restore()
                 }
                 LayerKind.TEXT -> {
@@ -123,7 +123,7 @@ class ProjectCanvasView(
                     canvas.save()
                     canvas.rotate(layer.rotation, centerX, centerY)
                     canvas.drawText(layer.text, centerX, centerY, textPaint)
-                    if (selectedId == layer.id) {
+                    if (!transparentRender && selectedId == layer.id) {
                         val bounds = RectF(centerX - side * .4f, centerY - textPaint.textSize, centerX + side * .4f, centerY + textPaint.textSize * .3f)
                         canvas.drawRoundRect(bounds, 6f, 6f, selectedPaint)
                     }
