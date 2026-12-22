@@ -1,38 +1,166 @@
 package pro
-import android.content.*
+
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.res.AssetFileDescriptor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import java.io.File
+import java.io.FileNotFoundException
 
-fun File.items()=listFiles()?.filter{it.extension=="webp"}?.sortedBy{it.name}.orEmpty()
-fun File.sound()=File(parentFile,nameWithoutExtension+".opus")
-class Packs:ContentProvider(){
- override fun onCreate()=true
- private fun packs()=context!!.filesDir.listFiles().orEmpty().filter{it.isDirectory && it.name.matches(Regex("[av][0-9]+")) && it.items().size in 3..30}
- override fun query(u:Uri,p:Array<out String>?,s:String?,a:Array<out String>?,o:String?):MatrixCursor{
-  val parts=u.pathSegments
-  require(parts.isNotEmpty() && parts[0] in setOf("metadata","stickers")) { "Unknown provider path" }
-  require(parts.size in 1..2) { "Invalid provider path" }
-  val dirs=packs().filter{parts.size==1 || it.name==parts[1]}
-  if(parts.first()=="metadata") return MatrixCursor("sticker_pack_identifier sticker_pack_name sticker_pack_publisher sticker_pack_icon android_play_store_link ios_app_store_link sticker_pack_publisher_email sticker_pack_publisher_website sticker_pack_privacy_policy_website sticker_pack_license_agreement_website image_data_version avoid_cache animated_sticker_pack".split(" ").toTypedArray()).apply{
-   dirs.forEach{d->addRow(arrayOf<Any>(d.name,File(d,"title").readText(),"SoundSticker Pro","tray.png","","","","","","",File(d,"title").lastModified().toString(),0,if(d.name.startsWith("v"))1 else 0))}
-  }
-  return MatrixCursor(arrayOf("sticker_file_name","sticker_emoji","sticker_accessibility_text","sticker_sound_file_name")).apply{
-   if(parts.first()=="stickers")dirs.forEach{d->d.items().forEach{f->addRow(arrayOf(f.name,"😊","",if(f.sound().exists()) f.sound().name else ""))}}
-  }
- }
- override fun openAssetFile(u:Uri,mode:String):AssetFileDescriptor{
-  val p=u.pathSegments
-  require(mode=="r" && p.size==3 && p[0]=="stickers_asset" && p[2].matches(Regex("tray[.]png|[0-9]+[.](webp|opus)")))
-  val pack=packs().singleOrNull{it.name==p[1]} ?: throw java.io.FileNotFoundException("Unknown sticker pack")
-  val f=File(pack,p[2])
-  if(!f.isFile)throw java.io.FileNotFoundException("Sticker asset not found")
-  return AssetFileDescriptor(ParcelFileDescriptor.open(f,ParcelFileDescriptor.MODE_READ_ONLY),0,f.length())
- }
- override fun getType(u:Uri)=when(u.lastPathSegment?.substringAfterLast('.')){"opus"->"audio/ogg";"webp"->"image/webp";"png"->"image/png";else->"vnd.android.cursor.dir/vnd."+u.authority+"."+u.pathSegments.first()}
- override fun insert(u:Uri,v:ContentValues?):Uri?=null
- override fun update(u:Uri,v:ContentValues?,s:String?,a:Array<out String>?)=0
- override fun delete(u:Uri,s:String?,a:Array<out String>?)=0
+fun File.items(): List<File> =
+    listFiles()?.filter { it.isFile && it.extension.equals("webp", ignoreCase = true) }
+        ?.sortedBy { it.name }.orEmpty()
+
+fun File.sound(): File = File(parentFile, nameWithoutExtension + ".opus")
+
+class Packs : ContentProvider() {
+    override fun onCreate() = true
+
+    private fun packs(): List<File> = context!!.filesDir.listFiles().orEmpty().filter { dir ->
+        dir.isDirectory &&
+            StickerRules.isValidPackIdentifier(dir.name) &&
+            File(dir, "title").isFile &&
+            File(dir, "tray.png").isFile &&
+            StickerRules.isValidPackSize(dir.items().size)
+    }
+
+    override fun query(
+        uri: Uri,
+        projection: Array<out String>?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+        sortOrder: String?
+    ): MatrixCursor {
+        val parts = uri.pathSegments
+        require(parts.isNotEmpty() && parts[0] in setOf("metadata", "stickers")) {
+            "Unknown provider path"
+        }
+        require(parts.size in 1..2) { "Invalid provider path" }
+
+        val available = packs()
+        return when (parts[0]) {
+            "metadata" -> {
+                val selected = if (parts.size == 1) available else available.filter { it.name == parts[1] }
+                MatrixCursor(
+                    arrayOf(
+                        "sticker_pack_identifier",
+                        "sticker_pack_name",
+                        "sticker_pack_publisher",
+                        "sticker_pack_icon",
+                        "android_play_store_link",
+                        "ios_app_store_link",
+                        "sticker_pack_publisher_email",
+                        "sticker_pack_publisher_website",
+                        "sticker_pack_privacy_policy_website",
+                        "sticker_pack_license_agreement_website",
+                        "image_data_version",
+                        "whatsapp_will_not_cache_stickers",
+                        "animated_sticker_pack"
+                    )
+                ).apply {
+                    selected.forEach { dir ->
+                        val title = File(dir, "title")
+                        addRow(
+                            arrayOf<Any>(
+                                dir.name,
+                                title.readText().take(100),
+                                "SoundSticker Pro",
+                                "tray.png",
+                                "",
+                                "",
+                                "",
+                                "",
+                                "",
+                                "",
+                                title.lastModified().toString(),
+                                0,
+                                if (dir.name.startsWith("v")) 1 else 0
+                            )
+                        )
+                    }
+                }
+            }
+            "stickers" -> {
+                require(parts.size == 2) { "Sticker pack identifier is required" }
+                val dir = available.singleOrNull { it.name == parts[1] }
+                    ?: return MatrixCursor(
+                        arrayOf(
+                            "sticker_file_name",
+                            "sticker_emoji",
+                            "sticker_accessibility_text",
+                            "sticker_sound_file_name"
+                        )
+                    )
+                MatrixCursor(
+                    arrayOf(
+                        "sticker_file_name",
+                        "sticker_emoji",
+                        "sticker_accessibility_text",
+                        "sticker_sound_file_name"
+                    )
+                ).apply {
+                    dir.items().forEach { sticker ->
+                        val sound = sticker.sound()
+                        addRow(
+                            arrayOf<Any>(
+                                sticker.name,
+                                "😊",
+                                "Sound sticker",
+                                if (sound.isFile && StickerRules.isSupportedSoundFileName(sound.name)) {
+                                    sound.name
+                                } else {
+                                    ""
+                                }
+                            )
+                        )
+                    }
+                }
+            }
+            else -> error("Unsupported provider path")
+        }
+    }
+
+    override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor {
+        val parts = uri.pathSegments
+        require(mode == "r" && parts.size == 3 && parts[0] == "stickers_asset") {
+            "Invalid sticker asset request"
+        }
+        val pack = packs().singleOrNull { it.name == parts[1] }
+            ?: throw FileNotFoundException("Unknown sticker pack")
+        val fileName = parts[2]
+        val allowed = fileName == "tray.png" ||
+            StickerRules.isValidStickerFileName(fileName) ||
+            StickerRules.isSupportedSoundFileName(fileName)
+        require(allowed) { "Invalid sticker asset name" }
+
+        val file = File(pack, fileName)
+        if (!file.isFile || file.canonicalFile.parentFile != pack.canonicalFile) {
+            throw FileNotFoundException("Sticker asset not found")
+        }
+        return AssetFileDescriptor(
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY),
+            0,
+            file.length()
+        )
+    }
+
+    override fun getType(uri: Uri): String = when (uri.lastPathSegment?.substringAfterLast('.')) {
+        "opus" -> "audio/ogg"
+        "m4a" -> "audio/mp4"
+        "webp" -> "image/webp"
+        "png" -> "image/png"
+        else -> "vnd.android.cursor.dir/vnd.${uri.authority}.stickers"
+    }
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun update(
+        uri: Uri,
+        values: ContentValues?,
+        selection: String?,
+        selectionArgs: Array<out String>?
+    ): Int = 0
+
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
 }
