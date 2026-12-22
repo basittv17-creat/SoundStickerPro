@@ -136,6 +136,10 @@ fun Studio.record() {
     }
     if (recorder != null || projectId == null) return
     stopAudio()
+    if (!StorageGuard.hasSpace(cacheDir.usableSpace, 128L * 1024L)) {
+        report(StorageFull())
+        return
+    }
     val file = File.createTempFile("voice",".m4a",cacheDir)
     recording = file
     try {
