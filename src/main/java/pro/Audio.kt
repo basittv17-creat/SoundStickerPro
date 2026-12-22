@@ -31,10 +31,12 @@ fun audioLength(file: File): Int {
 }
 
 fun validateSound(file: File) {
-    require(StickerRules.isValidSoundFile(file,1))
+    require(file.isFile && StickerRules.isSupportedSoundFileName(file.name) &&
+        file.length() in 1..StickerRules.MAX_SOUND_BYTES)
     val bytes = file.readBytes()
     if (file.extension == "opus") {
-        Ogg.validate(bytes)
+        val samples = Ogg.validate(bytes)
+        require(StickerRules.isValidSoundFile(file,(samples+47L)/48L))
         return
     }
     require(file.extension == "m4a")
@@ -201,6 +203,7 @@ private fun encode(mix: IntArray, length: Int): ByteArray {
             }
             if (info.flags and EOS != 0) break
         }
+        // The WhatsApp validator subtracts pre-skip from the final granule.
         Ogg.encode(packets,length,skip).also { require(Ogg.validate(it) == length) }
     }
 }

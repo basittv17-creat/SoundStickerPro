@@ -32,7 +32,7 @@ class Studio : Activity() {
     var player: MediaPlayer? = null
     private var tutorial: Int? = null
     private var job: Future<*>? = null
-    private var progress: Dialog? = null
+    private var pendingResult: Pair<Int,Intent>? = null
     private var checking = false
     private val dialogs = mutableSetOf<Dialog>()
     private val backCallback = if (Build.VERSION.SDK_INT >= 33) android.window.OnBackInvokedCallback { back() } else null
@@ -167,7 +167,6 @@ class Studio : Activity() {
         stopAudio()
         val d = dialog(AlertDialog.Builder(this).setTitle(S.processing).setView(ProgressBar(this))
             .setCancelable(false).setNegativeButton(S.cancel,null))
-        progress = d
         val cancelled = java.util.concurrent.atomic.AtomicBoolean()
         d.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
             cancelled.set(true)
@@ -183,10 +182,13 @@ class Studio : Activity() {
             thread = null
             runOnUiThread {
                 job = null
-                progress = null
                 if (!isDestroyed && !isFinishing) {
                     d.dismiss()
                     safe { result.fold(finish,failed) }
+                    if (job == null) pendingResult?.let { (code,intent) ->
+                        pendingResult = null
+                        safe { receive(code,intent) }
+                    }
                 } else (result.getOrNull() as? AutoCloseable)?.close()
             }
         }
@@ -295,7 +297,7 @@ class Studio : Activity() {
             val manager = AppUpdateManagerFactory.create(this)
             manager.appUpdateInfo.addOnCompleteListener { result ->
                 checking = false
-                if (isDestroyed || isFinishing || !hasWindowFocus() && !manual) return@addOnCompleteListener
+                if (isDestroyed || isFinishing || !manual && dialogs.any { it.isShowing }) return@addOnCompleteListener
                 if (!result.isSuccessful) { unavailable(); return@addOnCompleteListener }
                 val info = result.result
                 val downloaded = info.installStatus() == InstallStatus.DOWNLOADED
@@ -324,7 +326,9 @@ class Studio : Activity() {
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code,result,data)
         if (code in 41..42 && result != RESULT_OK) msg(S.wa_error)
-        if (code in 1..5 && result == RESULT_OK && data != null) safe { receive(code,data) }
+        if (code in 1..5 && result == RESULT_OK && data != null) {
+            if (job != null) pendingResult = code to data else safe { receive(code,data) }
+        }
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {

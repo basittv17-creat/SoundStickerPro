@@ -10,8 +10,12 @@ import kotlin.math.*
 /** Draw in sticker coordinates in both the interactive editor and the worker. */
 object LayerPainter {
     private fun textPaint(l: EditorLayer) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create(l.fontFamily, (if (l.bold) Typeface.BOLD else 0) or
-            (if (l.italic) Typeface.ITALIC else 0))
+        typeface = Typeface.create(l.fontFamily, when {
+            l.bold && l.italic -> Typeface.BOLD_ITALIC
+            l.bold -> Typeface.BOLD
+            l.italic -> Typeface.ITALIC
+            else -> Typeface.NORMAL
+        })
         textAlign = Paint.Align.valueOf(l.textAlignment)
         color = l.textColor
         textSize = l.textSize*512

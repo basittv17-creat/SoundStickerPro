@@ -47,8 +47,8 @@ object StickerRules {
         if (value.isNullOrBlank() || value.length > MAX_SOUND_FILE_NAME_LENGTH) return false
         if ('/' in value || '\\' in value || ".." in value) return false
         if (!value.matches(Regex("[a-zA-Z0-9_-][a-zA-Z0-9_.-]*"))) return false
-        return value.endsWith(".opus", ignoreCase = true) ||
-            value.endsWith(".m4a", ignoreCase = true)
+        return value.endsWith(".opus") ||
+            value.endsWith(".m4a")
     }
 
     fun isValidSoundFile(file: File, durationMs: Long): Boolean {

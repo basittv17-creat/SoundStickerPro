@@ -49,6 +49,16 @@ class MediaTest {
         assertThrows(IllegalArgumentException::class.java) { Sound.mix(IntArray(1),shortArrayOf(1),0,track,slice) }
     }
 
+    @Test fun whatsappDurationExcludesEncoderLookahead() {
+        val data = Ogg.encode(List(501) { byteArrayOf(0xf8.toByte(),-1,-2) },Sound.MAX_SAMPLES,312)
+        val header = ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val preSkip = header.getShort(38).toInt() and 65535
+        val finalPage = data.size - (27 + 1 + 3)
+        val granule = header.getLong(finalPage + 6)
+        assertEquals(480312L,granule)
+        assertEquals(StickerRules.MAX_SOUND_DURATION_MS,(granule-preSkip)*1000/Sound.RATE)
+    }
+
     @Test fun opusCrcTimingAndAacEditList() {
         val silence = byteArrayOf(0xf8.toByte(),-1,-2)
         val ogg = Ogg.encode(List(501) { silence },480000,312)

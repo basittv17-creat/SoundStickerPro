@@ -241,7 +241,10 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
                 )
             }.also(Layers::validate)
         }
-        val project = EditorProject(folder.name, p.getProperty("name").take(80), p.getProperty("updatedAt").toLong(),
+        val name = p.getProperty("name").trim().take(80)
+        val updated = p.getProperty("updatedAt").toLong()
+        require(name.isNotBlank() && updated >= 0)
+        val project = EditorProject(folder.name, name, updated,
             layers(p, "layer."), p.getProperty("canvasColor","0").toInt(), p.getProperty("pack",""), p.getProperty("original",""),
             StickerMetadata(p.getProperty("emoji","😊"), p.getProperty("description","Sound sticker")))
         if (!history) return Journal(project)
@@ -299,8 +302,17 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         target.atomic { p.store(it, "SoundSticker Pro") }
         folder.child("history.properties").delete()
         val referenced = (state.past + state.future + project.snapshot()).flatMap { it.layers }.map { it.source }.toSet()
-        folder.child("media").listFiles()?.filter { it.name.startsWith("asset-") && it.path !in referenced }
-            ?.forEach { it.delete() }
+        // A dropped history entry may still belong to the preceding recovery snapshot.
+        runCatching {
+            val oldMedia = folder.child("media-index")
+            val previous = if (oldMedia.isFile && oldMedia.length() <= 2_000_000) oldMedia.readLines().toSet() else null
+            oldMedia.atomic { it.write(referenced.joinToString("\n").toByteArray()) }
+            if (previous != null) {
+                folder.child("media").listFiles()?.filter {
+                    it.name.startsWith("asset-") && it.path !in referenced && it.path !in previous
+                }?.forEach { it.delete() }
+            }
+        }
         return project
     }
 }

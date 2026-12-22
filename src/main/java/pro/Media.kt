@@ -237,3 +237,12 @@ fun animateFrameSequence(durationsMs: List<Int>, frame: (Int) -> Bitmap): ByteAr
 
 fun EditorProject.scene() = if (canvasColor == 0) layers else
     listOf(EditorLayer("background",LayerKind.BACKGROUND,"",textColor=canvasColor)) + layers
+
+/** Older rendered projects used IMAGE for both static and animated WebP. */
+fun EditorProject.withLegacyAnimations(): EditorProject = copy(layers = layers.map { layer ->
+    if (layer.kind == LayerKind.IMAGE && layer.fit == Fit.LEGACY) {
+        val file = File(layer.source)
+        val info = if (file.isFile) runCatching { animation(file) }.getOrNull() else null
+        if (info == null) layer else layer.copy(kind=LayerKind.STICKER,length=info.duration)
+    } else layer
+})

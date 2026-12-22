@@ -35,7 +35,7 @@ fun Studio.projectGallery() {
         projects.forEach { p ->
             val iv = ImageView(this)
             body.addView(iv,-1,dp(112))
-            thumbnail(iv,p.name) { Composition(p.scene()).use { it.render(size=160) } }
+            thumbnail(iv,p.name) { Composition(p.withLegacyAnimations().scene()).use { it.render(size=160) } }
             val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(Date(p.updatedAt))
             label(s(S.edited)+" · "+date,14f)
             button(p.name+" · "+p.layers.size+" "+s(S.layers)) { openProject(p.id) }
@@ -77,7 +77,7 @@ fun Studio.openProject(id: String, change: (() -> EditorProject?)? = null) {
         if (change != null) openProject(id) else home()
     }
     work({
-        val p = checkNotNull(if (change != null) change() else repo.load(id))
+        val p = checkNotNull(if (change != null) change() else repo.load(id)).withLegacyAnimations()
         Board(p,runCatching { Composition(p.scene()).use { it.first() } }.getOrNull())
     },::failed) { board ->
         val p = board.p
