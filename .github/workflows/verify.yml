@@ -1,4 +1,5 @@
-name: Source verification
+name: Master Command CI
+
 on:
   push:
     branches: [main]
@@ -10,17 +11,20 @@ permissions:
   contents: read
 
 concurrency:
-  group: soundsticker-verify-${{ github.ref }}
+  group: soundsticker-master-command-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  verify:
+  source-verification:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Set up JDK
+      - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -31,7 +35,7 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android platform
+      - name: Install Android platform and build tools
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
@@ -39,16 +43,20 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Run unit tests, compilation and lint
+      - name: Run unit tests, Kotlin compilation and Android lint
         shell: bash
         run: |
-          set +e
-          gradle --no-daemon testDebugUnitTest compileDebugKotlin lintDebug
-          result=$?
-          if [ $result -ne 0 ]; then
-            report="app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
-            report2="build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
-            if [ -f "$report" ]; then cat "$report"; fi
-            if [ -f "$report2" ]; then cat "$report2"; fi
-            exit $result
-          fi
+          set -euo pipefail
+          gradle --no-daemon --stacktrace testDebugUnitTest compileDebugKotlin lintDebug
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: master-command-ci-reports-${{ github.run_number }}
+          if-no-files-found: ignore
+          path: |
+            build/test-results/testDebugUnitTest/**
+            build/reports/tests/testDebugUnitTest/**
+            build/reports/lint-results-debug.html
+            build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
