@@ -101,7 +101,11 @@ object PackStore {
                     checkpoint()
                     require(entry.isFile && entry.canonicalFile == File(target.canonicalFile, entry.name))
                     require(entry.length() <= StickerRules.MAX_ANIMATED_WEBP_BYTES)
-                    StorageGuard.copyFile(entry, File(stage, entry.name), StickerRules.MAX_ANIMATED_WEBP_BYTES)
+                    // Legacy metadata may legitimately be empty; media must not be.
+                    if (entry.length() == 0L) {
+                        require(entry.extension !in setOf("webp","opus","m4a","png"))
+                        File(stage, entry.name).atomic { }
+                    } else StorageGuard.copyFile(entry, File(stage, entry.name), StickerRules.MAX_ANIMATED_WEBP_BYTES)
                 }
             }
             val title = stage.child("title")
