@@ -762,13 +762,30 @@ class Studio:Activity(){
   val record=button("Record voice"){}
   record.setOnClickListener{
    if(busy)return@setOnClickListener
-   if(recorder!=null){stopRecording();record.text="Record voice"}
+   if(recorder!=null){stopRecording();record.text=ui("Record voice")}
    else if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),4)
-   else runCatching{
+   else{
     val file=File(cacheDir,"voice.m4a")
-    recorder=MediaRecorder().also{r->r.setAudioSource(MediaRecorder.AudioSource.MIC);r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);r.setOutputFile(file.path);r.setMaxDuration(10000);r.setOnInfoListener{_,_,_->stopRecording();record.text="Record voice"};r.prepare();r.start()}
-    record.text=ui("Stop recording")
-   }.onFailure{msg(it.toString())}
+    val next=MediaRecorder()
+    try{
+     next.setAudioSource(MediaRecorder.AudioSource.MIC)
+     next.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+     next.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+     next.setOutputFile(file.path)
+     next.setMaxDuration(10000)
+     next.setOnInfoListener{_,_,_->stopRecording();record.text=ui("Record voice")}
+     recorder=next
+     next.prepare()
+     next.start()
+     record.text=ui("Stop recording")
+    }catch(error:Throwable){
+     if(recorder===next)recorder=null
+     runCatching{next.reset()}
+     runCatching{next.release()}
+     file.delete()
+     msg(error.message?.takeIf{it.isNotBlank()}?:"Could not start recording")
+    }
+   }
   }
   fun render(save:Boolean,asProject:Boolean=false){
    stopRecording()
