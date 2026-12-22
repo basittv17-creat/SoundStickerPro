@@ -29,6 +29,11 @@ Native Android sticker editor for creating and organizing visual stickers with o
 - Per-sticker emoji and accessibility descriptions, exposed through the WhatsApp sticker ContentProvider.
 - Save individual WebP stickers to the Android Pictures gallery or share them through Android's system chooser.
 - Add another sticker directly to its originating static or animated pack.
+- First-launch six-step tutorial with Skip, Next and Back controls, also available from the three-dot menu.
+- Per-sticker emoji and accessibility descriptions, exposed through the WhatsApp sticker ContentProvider.
+- Save individual WebP stickers to the Android Pictures gallery or share them through Android's system chooser.
+- Add another sticker directly to its originating static or animated pack.
+- Save the rendered edited result as a reusable offline project, including its optional sound.
 - GitHub Actions source verification workflow.
 
 ## Build prerequisites
