@@ -109,7 +109,7 @@ fun Studio.importProject(id: String?, title: String, pack: String = "", original
             }
             else -> {
                 val anim = animation(file)
-                if (anim == null) image(file).recycle() else Animation(file).use { it.frame(anim.duration-1).recycle() }
+                if (anim == null) image(file).recycle() else Animation(anim).use { it.frame(anim.duration-1).recycle() }
                 val webp = anim != null || StickerAssetInspector.inspectWebp(file) != null
                 layers += EditorLayer(key,if (webp) LayerKind.STICKER else LayerKind.IMAGE,
                     file.path,fit=Fit.FIT,length=anim?.duration ?: 0)

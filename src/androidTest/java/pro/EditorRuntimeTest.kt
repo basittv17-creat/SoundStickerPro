@@ -54,10 +54,11 @@ class EditorRuntimeTest {
             assertEquals(listOf(150,250),info.frames.map { it.ms })
             Animation(info).use { decoder ->
                 for (time in listOf(0,150)) {
-                    val b = decoder.frame(time)
+                    decoder.frame(time).consumed { b ->
                     assertEquals(0,Color.alpha(b.getPixel(256,256)))
                     val c = b.getPixel(384,256)
                     assertTrue(if (time == 0) Color.red(c)>200 else Color.blue(c)>200)
+                    }
                 }
             }
         } finally { input.delete() }

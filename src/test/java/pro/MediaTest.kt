@@ -28,6 +28,18 @@ class MediaTest {
         assertThrows(IllegalArgumentException::class.java) { Webp.validate(ByteArray(500001),true) }
     }
 
+    @Test fun compositionMergesFrameBoundariesWithoutDroppingSourceFrames() {
+        val file = java.io.File.createTempFile("timings",".webp")
+        try {
+            file.writeBytes(Webp.encode(listOf(120,180),3) { still })
+            val sticker = EditorLayer("a",LayerKind.STICKER,file.path,length=300)
+            val video = EditorLayer("v",LayerKind.VIDEO_FRAME,"clip",length=300)
+            Composition(listOf(sticker,video)).use {
+                assertEquals(listOf(100,20,80,100) to 3,it.timeline(10))
+            }
+        } finally { file.delete() }
+    }
+
     @Test fun preservesAnimatedWebpBackgroundColor() {
         val encoded = Webp.encode(listOf(120,180),0) { still }
         val bytes = encoded.clone()

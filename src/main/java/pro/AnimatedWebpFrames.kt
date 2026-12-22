@@ -169,8 +169,14 @@ object AnimatedWebpFrameParser {
     }
 }
 
-class AnimatedWebpFrameSequence(file: File) : AutoCloseable {
-    val document = AnimatedWebpFrameParser.parse(file)
+class AnimatedWebpFrameSequence(val document: AnimatedWebpDocument) : AutoCloseable {
+    constructor(file: File) : this(checkNotNull(animation(file)))
+    constructor(info: Webp.Info) : this(AnimatedWebpDocument(
+        info.width, info.height, info.backgroundColor, info.frames.map { frame ->
+            AnimatedWebpFrameData(frame.x, frame.y, frame.width, frame.height, frame.ms,
+                frame.flags and 1 != 0, frame.flags and 2 != 0, Webp.still(frame))
+        }
+    ))
     private val canvasBitmap = Bitmap.createBitmap(document.width, document.height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(canvasBitmap)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -201,6 +207,7 @@ class AnimatedWebpFrameSequence(file: File) : AutoCloseable {
         lastTime = target
 
         while (next < document.frames.size && (displayed == null || target >= frameEnd)) {
+            checkpoint()
             displayed?.takeIf { it.disposeToBackground }?.let { old ->
                 canvas.drawRect(RectF(old.x.toFloat(), old.y.toFloat(),
                     (old.x + old.width).toFloat(), (old.y + old.height).toFloat()), backgroundPaint)
@@ -209,6 +216,7 @@ class AnimatedWebpFrameSequence(file: File) : AutoCloseable {
             val decoded = BitmapFactory.decodeByteArray(frame.standaloneWebp, 0, frame.standaloneWebp.size)
                 ?: error("Could not decode animation frame " + next)
             try {
+                require(decoded.width == frame.width && decoded.height == frame.height)
                 paint.xfermode = PorterDuffXfermode(if (frame.noBlend) PorterDuff.Mode.SRC else PorterDuff.Mode.SRC_OVER)
                 canvas.drawBitmap(decoded, frame.x.toFloat(), frame.y.toFloat(), paint)
             } finally {

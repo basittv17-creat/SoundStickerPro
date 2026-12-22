@@ -57,7 +57,7 @@ fun validateSticker(sticker: File, animated: Boolean) {
         val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(sticker))
         require(drawable is AnimatedImageDrawable)
         drawable.stop()
-        Animation(info).use { it.frame(info.duration-1) }
+        Animation(info).use { it.frame(info.duration-1).recycle() }
     } else image(sticker).consumed { require(it.width == StickerRules.SIDE && it.height == StickerRules.SIDE) }
 }
 

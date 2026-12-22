@@ -77,8 +77,9 @@ class Video(file: File) : Closeable {
 }
 
 /** Uses the same fully composited animation path for editor previews and exports. */
-class Animation(file: File) : Closeable {
-    private val sequence = AnimatedWebpFrameSequence(file)
+class Animation(info: Webp.Info) : Closeable {
+    constructor(file: File) : this(checkNotNull(animation(file)))
+    private val sequence = AnimatedWebpFrameSequence(info)
 
     fun frame(ms: Int): Bitmap = sequence.frameAt(ms)
 
@@ -91,11 +92,15 @@ class Composition(private val layers: List<EditorLayer>) : Closeable {
     private val videos = mutableMapOf<String, Video>()
     private val animations = mutableMapOf<String, Animation>()
     private val sources = mutableMapOf<String, Webp.Info>()
+    private var animationBytes = 0L
     private var memory = 0L
     private val visible = layers.filter { it.visible && it.kind != LayerKind.AUDIO }
 
     private fun source(layer: EditorLayer) = sources.getOrPut(layer.source) {
-        checkNotNull(animation(File(layer.source)))
+        val file = File(layer.source)
+        animationBytes += file.length()
+        if (animationBytes > 12L * 1024 * 1024) throw TooLarge()
+        checkNotNull(animation(file))
     }
 
     fun timeline(fps: Int): Pair<List<Int>, Int> {
@@ -137,26 +142,32 @@ class Composition(private val layers: List<EditorLayer>) : Closeable {
 
     fun first(): Map<String,Bitmap> {
         val result = mutableMapOf<String, Bitmap>()
-        val temporary = mutableListOf<Bitmap>()
+        val shared = mutableMapOf<Pair<String,Int>,Bitmap>()
         try {
             for (layer in visible.filter { it.visual && it.kind != LayerKind.TEXT }) {
                 checkpoint()
-                val b = when {
-                    layer.kind == LayerKind.STICKER && layer.motion ->
-                        animations.getOrPut(layer.source) { Animation(File(layer.source)) }
-                            .frame(0).also(temporary::add)
-                    else -> still(layer)
+                val key = layer.source to layer.start
+                result[layer.id] = shared.getOrPut(key) {
+                    val owned = if (layer.kind == LayerKind.STICKER && layer.motion) {
+                        animations.getOrPut(layer.source) { Animation(source(layer)) }.frame(0)
+                    } else {
+                        val bitmap = still(layer)
+                        stills.remove(key)
+                        bitmap
+                    }
+                    if (shared.values.sumOf { it.allocationByteCount.toLong() } + owned.allocationByteCount >
+                        40L * 1024 * 1024) {
+                        owned.recycle()
+                        throw TooLarge()
+                    }
+                    owned
                 }
-                val copy = b.copy(Bitmap.Config.ARGB_8888,false) ?: throw OutOfMemoryError()
-                result[layer.id] = copy
-                if (result.values.sumOf { it.allocationByteCount.toLong() } > 40L * 1024 * 1024) throw TooLarge()
             }
             return result
         } catch (failure: Throwable) {
-            result.values.forEach { it.recycle() }
+            shared.values.forEach { it.recycle() }
             throw failure
-        } finally {
-            temporary.forEach { if (!it.isRecycled) it.recycle() }
+
         }
     }
 
@@ -169,7 +180,7 @@ class Composition(private val layers: List<EditorLayer>) : Closeable {
             LayerPainter.draw(canvas,visible,null) { layer ->
                 when {
                     layer.kind == LayerKind.STICKER && layer.motion ->
-                        animations.getOrPut(layer.source) { Animation(File(layer.source)) }.frame(ms).also(temporary::add)
+                        animations.getOrPut(layer.source) { Animation(source(layer)) }.frame(ms).also(temporary::add)
                     layer.kind == LayerKind.VIDEO_FRAME && layer.motion ->
                         video(layer).frame(layer.start + minOf(ms,layer.length-1)).also(temporary::add)
                     else -> still(layer)
@@ -194,6 +205,7 @@ class Composition(private val layers: List<EditorLayer>) : Closeable {
 fun exportImage(layers: List<EditorLayer>): ByteArray {
     require(layers.any { it.visible && it.visual })
     val motion = layers.filter { it.visible && it.motion }
+    if (motion.size > 4) throw TooLarge()
     if (motion.isEmpty()) return Composition(layers).use { it.render().consumed(Bitmap::staticSticker) }
     val rates = if (motion.any { it.kind == LayerKind.VIDEO_FRAME }) listOf(12,8,5,3,2) else listOf(12,12,12,12,12)
     for ((i, fps) in rates.withIndex()) {
@@ -213,7 +225,7 @@ fun exportImage(layers: List<EditorLayer>): ByteArray {
 }
 
 fun animateFrameSequence(durationsMs: List<Int>, frame: (Int) -> Bitmap): ByteArray =
-    Webp.encode(durationsMs,0) { index -> frame(index).consumed { it.webp(80) } }
+    Webp.encode(durationsMs,0) { index -> frame(index).consumed { it.webp(100) } }
 
 fun EditorProject.scene() = if (canvasColor == 0) layers else
     listOf(EditorLayer("background",LayerKind.BACKGROUND,"",textColor=canvasColor)) + layers
