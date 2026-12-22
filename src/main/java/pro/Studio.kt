@@ -53,7 +53,9 @@ class Studio:Activity(){
   bar.addView(Button(this).apply{text="⋮";textSize=24f;contentDescription="Menu";setOnClickListener{if(!busy)menu()}})
   body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(0,0,0,dp(30))}
   root.addView(ScrollView(this).apply{addView(body)})
-  setContentView(root);home();updates(false)
+  setContentView(root)
+  cacheDir.listFiles().orEmpty().filter{it.isFile && System.currentTimeMillis()-it.lastModified()>24L*60*60*1000}.forEach{it.delete()}
+  home();updates(false)
  }
  fun menu(){
   dialog("SoundSticker Pro",listOf("Language · زبان · भाषा",t("Privacy policy","رازداری","गोपनीयता"),t("Check for updates","اپ ڈیٹ چیک کریں","अपडेट देखें"),"How to use","Home")){
@@ -131,10 +133,32 @@ class Studio:Activity(){
   super.onActivityResult(code,result,data)
   if(result!=RESULT_OK||code !in 1..2)return
   val uri=data?.data?:return
-  val video=contentResolver.getType(uri)?.startsWith("video/")==true
+  if(uri.scheme!="content" && uri.scheme!="file"){msg("Unsupported media source");return}
+  val mime=contentResolver.getType(uri).orEmpty()
+  val video=mime.startsWith("video/")
+  val limit=when {
+   code==2 -> 32L*1024*1024
+   video -> 512L*1024*1024
+   else -> 64L*1024*1024
+  }
   work({
    val f=File(cacheDir,if(code==2)"audio" else if(video)"clip" else "photo")
-   contentResolver.openInputStream(uri)!!.use{input->f.outputStream().use{input.copyTo(it)}}
+   val input=contentResolver.openInputStream(uri)?:error("Cannot open selected media")
+   input.use { stream ->
+    f.outputStream().buffered().use { output ->
+     val buffer=ByteArray(64*1024)
+     var total=0L
+     while(true){
+      val n=stream.read(buffer)
+      if(n<0)break
+      total+=n
+      require(total<=limit){"Selected file is too large. Maximum: ${limit/(1024*1024)} MB"}
+      require(cacheDir.usableSpace>n+2L*1024*1024){"Not enough free storage"}
+      output.write(buffer,0,n)
+     }
+     require(total>0){"Selected file is empty"}
+    }
+   }
    f
   }){f->if(code==1){src=f;snd=if(video)f else null;edit()}else{snd=f;msg("Sound attached")}}
  }
