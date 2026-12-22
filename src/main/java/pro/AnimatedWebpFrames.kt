@@ -208,8 +208,8 @@ class AnimatedWebpFrameSequence(file: File) : AutoCloseable {
             try {
                 paint.xfermode = PorterDuffXfermode(if (frame.noBlend) PorterDuff.Mode.SRC else PorterDuff.Mode.SRC_OVER)
                 canvas.drawBitmap(decoded, frame.x.toFloat(), frame.y.toFloat(), paint)
-                paint.xfermode = null
             } finally {
+                paint.xfermode = null
                 decoded.recycle()
             }
             displayed = frame

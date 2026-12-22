@@ -3,6 +3,7 @@ import android.graphics.*
 import android.media.*
 import java.io.*
 import java.nio.*
+import java.nio.charset.StandardCharsets
 import kotlin.math.*
 
 fun Bitmap.webp(q:Int)=ByteArrayOutputStream().also{compress(Bitmap.CompressFormat.WEBP,q,it)}.toByteArray()
@@ -156,10 +157,9 @@ fun animateFrameSequence(durationsMs: List<Int>, frame: (Int) -> Bitmap): ByteAr
 
     for (quality in listOf(82, 68, 54, 40, 26, 12)) {
         ProcessingCancellation.ensureActive()
-        val out = ByteArrayOutputStream()
-        out.write("WEBP".toByteArray())
-        out.chunk("VP8X", byteArrayOf(2, 0, 0, 0, -1, 1, 0, -1, 1, 0))
-        out.chunk("ANIM", ByteArray(6))
+        val frameChunks = ByteArrayOutputStream()
+        var hasAlpha = false
+        var exceededLimit = false
 
         for (index in durationsMs.indices) {
             ProcessingCancellation.ensureActive()
@@ -168,6 +168,11 @@ fun animateFrameSequence(durationsMs: List<Int>, frame: (Int) -> Bitmap): ByteAr
                 "Every exported animation frame must be 512 × 512"
             }
             val data = try { bitmap.webp(quality) } finally { bitmap.recycle() }
+            require(data.size >= 12 && String(data, 0, 4, StandardCharsets.US_ASCII) == "RIFF" &&
+                String(data, 8, 4, StandardCharsets.US_ASCII) == "WEBP") {
+                "The image encoder did not return a WebP frame"
+            }
+
             val payload = ByteArrayOutputStream()
             payload.num(0, 6)
             payload.num(511, 3)
@@ -184,26 +189,45 @@ fun animateFrameSequence(durationsMs: List<Int>, frame: (Int) -> Bitmap): ByteAr
                 }
                 val chunkId = String(data, position, 4, StandardCharsets.US_ASCII)
                 val chunkSize = 8 + size + (size and 1)
+                if (chunkId == "ALPH") hasAlpha = true
+                if (chunkId == "VP8L" && size >= 5) {
+                    val bits = (data[position + 9].toLong() and 0xffL) or
+                        ((data[position + 10].toLong() and 0xffL) shl 8) or
+                        ((data[position + 11].toLong() and 0xffL) shl 16) or
+                        ((data[position + 12].toLong() and 0xffL) shl 24)
+                    if ((bits and (1L shl 28)) != 0L) hasAlpha = true
+                }
                 if (chunkId in listOf("VP8 ", "VP8L", "ALPH")) {
                     payload.write(data, position, chunkSize)
                 }
                 position += chunkSize
             }
             require(position == data.size) { "Encoded WebP frame is incomplete" }
-            out.chunk("ANMF", payload.toByteArray())
-            if (out.size() > StickerRules.MAX_ANIMATED_WEBP_BYTES - 8) break
+            frameChunks.chunk("ANMF", payload.toByteArray())
+            if (frameChunks.size() > StickerRules.MAX_ANIMATED_WEBP_BYTES - 44) {
+                exceededLimit = true
+                break
+            }
         }
 
-        if (out.size() <= StickerRules.MAX_ANIMATED_WEBP_BYTES - 8) {
+        if (!exceededLimit) {
+            val body = ByteArrayOutputStream().apply {
+                write("WEBP".toByteArray(StandardCharsets.US_ASCII))
+                chunk("VP8X", byteArrayOf((2 or if (hasAlpha) 0x10 else 0).toByte(), 0, 0, 0, -1, 1, 0, -1, 1, 0))
+                chunk("ANIM", ByteArray(6))
+                write(frameChunks.toByteArray())
+            }
             val result = ByteArrayOutputStream().apply {
-                chunk("RIFF", out.toByteArray())
+                chunk("RIFF", body.toByteArray())
             }.toByteArray()
-            if (StickerAssetInspector.isValidStickerFile(
-                    File.createTempFile("soundsticker-frame-sequence", ".webp").apply { writeBytes(result) },
-                    true
-                )
-            ) {
-                return result
+            if (result.size <= StickerRules.MAX_ANIMATED_WEBP_BYTES) {
+                val checkFile = File.createTempFile("soundsticker-frame-sequence", ".webp")
+                try {
+                    checkFile.writeBytes(result)
+                    if (StickerAssetInspector.isValidStickerFile(checkFile, true)) return result
+                } finally {
+                    checkFile.delete()
+                }
             }
         }
     }

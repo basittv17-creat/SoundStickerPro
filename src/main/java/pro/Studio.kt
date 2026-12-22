@@ -710,7 +710,7 @@ class Studio:Activity(){
    }
    (drawable as? Animatable)?.start()
   }
-  // Do not expose edit controls that do not affect every frame of an imported animation.
+  // Imported animations expose only controls that are applied to every decoded frame.
   val start=if(video)slider("Video start (ms)",duration,0) else null
   val length=if(video)slider("Length (ms)",duration,minOf(duration,3000)) else null
   val zoom=slider("Zoom %",300,100)
