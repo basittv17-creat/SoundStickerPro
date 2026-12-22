@@ -39,11 +39,7 @@ fun animate(ms:Int,frame:(Int)->Bitmap):ByteArray{
   }
   if(out.size()<=499992){
    val result=ByteArrayOutputStream().apply{chunk("RIFF",out.toByteArray())}.toByteArray()
-   val checkFile=File.createTempFile("soundsticker-animation",".webp")
-   try{
-    checkFile.writeBytes(result)
-    require(StickerAssetInspector.isValidStickerFile(checkFile,true)){"Generated animation is not a valid 512 × 512 WebP"}
-   }finally{checkFile.delete()}
+   require(StickerAssetInspector.isValidStickerBytes(result,true)){"Generated animation is not a valid 512 × 512 WebP"}
    return result
   }
  }
@@ -221,13 +217,7 @@ fun animateFrameSequence(durationsMs: List<Int>, frame: (Int) -> Bitmap): ByteAr
                 chunk("RIFF", body.toByteArray())
             }.toByteArray()
             if (result.size <= StickerRules.MAX_ANIMATED_WEBP_BYTES) {
-                val checkFile = File.createTempFile("soundsticker-frame-sequence", ".webp")
-                try {
-                    checkFile.writeBytes(result)
-                    if (StickerAssetInspector.isValidStickerFile(checkFile, true)) return result
-                } finally {
-                    checkFile.delete()
-                }
+                if (StickerAssetInspector.isValidStickerBytes(result, true)) return result
             }
         }
     }

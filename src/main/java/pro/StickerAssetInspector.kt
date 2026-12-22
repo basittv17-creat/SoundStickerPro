@@ -21,9 +21,13 @@ object StickerAssetInspector {
   return crc.toLong() and 0xffffffffL
  }
  private fun contains(b:ByteArray,s:String):Boolean { val n=s.toByteArray(StandardCharsets.US_ASCII);if(n.size>b.size)return false;for(i in 0..(b.size-n.size))if(b.copyOfRange(i,i+n.size).contentEquals(n))return true;return false }
- fun inspectWebp(file:File):WebpInspection?=runCatching {
-  require(file.isFile&&file.length() in 12L..MAX_WEBP_BYTES)
-  val b=file.readBytes();require(ascii(b,0,4)=="RIFF"&&ascii(b,8,4)=="WEBP"&&u32(b,4)==b.size.toLong()-8)
+ fun inspectWebp(file:File):WebpInspection? {
+  if(!file.isFile||file.length() !in 12L..MAX_WEBP_BYTES)return null
+  return inspectWebp(file.readBytes())
+ }
+ fun inspectWebp(bytes:ByteArray):WebpInspection?=runCatching {
+  require(bytes.size.toLong() in 12L..MAX_WEBP_BYTES)
+  val b=bytes;require(ascii(b,0,4)=="RIFF"&&ascii(b,8,4)=="WEBP"&&u32(b,4)==b.size.toLong()-8)
   var p=12;var w=0;var h=0;var flags=0;var extended=false;var image=false;var anim=false;var frames=0;var duration=0L
   while(p<b.size){
    require(p+8<=b.size);val id=ascii(b,p,4);val len=u32(b,p+4);val start=p+8;val endLong=start.toLong()+len
@@ -41,7 +45,17 @@ object StickerAssetInspector {
   if(animated){require(extended&&(flags and 2)!=0&&anim&&frames>0);require(frames<=1250&&duration in 1L..StickerRules.MAX_ANIMATION_DURATION_MS)}else require(image&&frames==0)
   WebpInspection(w,h,animated,frames,duration)
  }.getOrNull()
- fun isValidStickerFile(file:File,animated:Boolean):Boolean {val cap=if(animated)StickerRules.MAX_ANIMATED_WEBP_BYTES else StickerRules.MAX_STATIC_WEBP_BYTES;if(!file.isFile||file.length() !in 1L..cap)return false;val i=inspectWebp(file)?:return false;return i.width==StickerRules.STICKER_CANVAS_SIZE&&i.height==StickerRules.STICKER_CANVAS_SIZE&&i.animated==animated}
+ fun isValidStickerBytes(bytes:ByteArray,animated:Boolean):Boolean {
+  val cap=if(animated)StickerRules.MAX_ANIMATED_WEBP_BYTES else StickerRules.MAX_STATIC_WEBP_BYTES
+  if(bytes.size.toLong() !in 1L..cap)return false
+  val i=inspectWebp(bytes)?:return false
+  return i.width==StickerRules.STICKER_CANVAS_SIZE&&i.height==StickerRules.STICKER_CANVAS_SIZE&&i.animated==animated
+ }
+ fun isValidStickerFile(file:File,animated:Boolean):Boolean {
+  val cap=if(animated)StickerRules.MAX_ANIMATED_WEBP_BYTES else StickerRules.MAX_STATIC_WEBP_BYTES
+  if(!file.isFile||file.length() !in 1L..cap)return false
+  return isValidStickerBytes(file.readBytes(),animated)
+ }
  fun opusDurationMs(file:File):Long?=runCatching {
   require(file.isFile&&file.length() in 47L..StickerRules.MAX_SOUND_BYTES)
   val b=file.readBytes()

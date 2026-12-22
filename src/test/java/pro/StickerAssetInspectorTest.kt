@@ -27,6 +27,15 @@ class StickerAssetInspectorTest {
  }
  private fun opus(ms:Long):ByteArray {val head=ByteArray(19).apply{"OpusHead".toByteArray().copyInto(this);this[8]=1;this[9]=1;this[10]=0x38;this[11]=1;this[12]=0x80.toByte();this[13]=0xbb.toByte()};return page(0,2,-1L,head)+page(1,4,312+ms*48,byteArrayOf(0))}
  @Test fun inspectsStaticAndAnimatedWebp(){val f=File.createTempFile("asset",".webp");try{f.writeBytes(staticWebp());assertTrue(StickerAssetInspector.isValidStickerFile(f,false));f.writeBytes(animatedWebp(100));val v=StickerAssetInspector.inspectWebp(f)!!;assertTrue(v.animated);assertEquals(1,v.frameCount);assertEquals(100L,v.durationMs);assertTrue(StickerAssetInspector.isValidStickerFile(f,true))}finally{f.delete()}}
+ @Test fun validatesStaticAndAnimatedWebpBytesWithoutFilesystemCopies(){
+  val staticBytes=staticWebp()
+  val animatedBytes=animatedWebp(100)
+  assertTrue(StickerAssetInspector.isValidStickerBytes(staticBytes,false))
+  assertFalse(StickerAssetInspector.isValidStickerBytes(staticBytes,true))
+  assertTrue(StickerAssetInspector.isValidStickerBytes(animatedBytes,true))
+  assertFalse(StickerAssetInspector.isValidStickerBytes(animatedBytes,false))
+  assertFalse(StickerAssetInspector.isValidStickerBytes(byteArrayOf(1,2,3),true))
+ }
  @Test fun rejectsMalformedWebpAndShortFrames(){val f=File.createTempFile("badasset",".webp");try{f.writeBytes(animatedWebp(7));assertNull(StickerAssetInspector.inspectWebp(f));f.writeBytes(staticWebp().copyOf(16));assertNull(StickerAssetInspector.inspectWebp(f))}finally{f.delete()}}
  @Test fun derivesOpusDurationFromGranuleAndRejectsBrokenCrc(){
   val f=File.createTempFile("sound",".opus")
