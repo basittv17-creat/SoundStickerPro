@@ -59,7 +59,7 @@ class Studio:Activity(){
   root.addView(ScrollView(this).apply{addView(body)})
   setContentView(root)
   cacheDir.listFiles().orEmpty().filter{it.isFile && System.currentTimeMillis()-it.lastModified()>24L*60*60*1000}.forEach{it.delete()}
-  home();if(!prefs.getBoolean("onboarding_complete",false))showTutorial(true);updates(false)
+  home();if(!prefs.getBoolean("onboarding_complete",false))showOnboardingChoice();updates(false)
  }
  fun menu(){
   dialog("SoundSticker Pro",listOf("Language · زبان · भाषा",t("Privacy policy","رازداری","गोपनीयता"),t("Check for updates","اپ ڈیٹ چیک کریں","अपडेट देखें"),"How to use","Home")){
@@ -71,6 +71,13 @@ class Studio:Activity(){
     else->home()
    }
   }
+ }
+ fun showOnboardingChoice(){
+  AlertDialog.Builder(this).setTitle("Welcome to SoundSticker Pro")
+   .setMessage("Would you like a quick guided tour of sticker editing, sound, projects and WhatsApp packs?")
+   .setPositiveButton("Learn now"){_,_->showTutorial(true)}
+   .setNegativeButton("Skip"){_,_->prefs.edit().putBoolean("onboarding_complete",true).apply()}
+   .show()
  }
  fun showTutorial(firstRun:Boolean,step:Int=0){
   val pages=listOf(
