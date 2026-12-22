@@ -72,6 +72,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
             val count = p.getProperty("layer.count", "0").toInt()
             require(count in 0..100) { "Invalid project layer count" }
             val layers = (0 until count).map { i -> readLayer(p, "layer.$i.") }
+            validateLayers(layers)
             val name = p.getProperty("name", "Untitled project").take(80)
             val updated = p.getProperty("updatedAt", "0").toLong()
             EditorProject(id, name, updated, layers)
@@ -104,6 +105,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
     fun updateLayers(id: String, layers: List<EditorLayer>): EditorProject {
         validateLayers(layers)
         val current = load(id) ?: error("Project not found")
+        if (current.layers == layers) return current
         ensureHistory(id)
         val u = undo.getOrPut(id) { ArrayDeque() }
         u.addLast(current.layers.toList())
