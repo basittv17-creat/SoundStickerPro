@@ -43,10 +43,12 @@ fun Studio.receive(code: Int, data: Intent) {
         }
         return
     }
-    val uri = checkNotNull(data.data)
+    val uri = data.data ?: data.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
+    if (uri == null) { msg(S.unsupported); return }
     val id = projectId
     val destination = packId
-    val replace = if (code == 4) checkNotNull(selected) else null
+    val replace = if (code == 4) selected else null
+    if (code == 4 && (replace == null || id == null)) { msg(S.unsupported); return }
     work({
         val video = contentResolver.getType(uri)?.startsWith("video/") == true ||
             uri.lastPathSegment.orEmpty().substringAfterLast('.').lowercase() in setOf("mp4","mov","mkv","webm","3gp")
@@ -117,7 +119,8 @@ fun Studio.importProject(id: String?, title: String, pack: String = "", original
                 }
             }
         }
-        if (layers.count { it.motion } > 4) throw TooLarge()
+        if (layers.size > 100 || layers.count { it.kind == LayerKind.AUDIO } > 8 ||
+            layers.count { it.motion } > 4) throw TooLarge()
         return repo.updateLayers(p.id,layers)
     } catch (failure: Throwable) {
         if (id == null) repo.delete(p.id) else added.forEach { it.delete() }
