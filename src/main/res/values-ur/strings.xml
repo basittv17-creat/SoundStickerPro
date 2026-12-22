@@ -39,7 +39,7 @@
     <string name="video" formatted="false">ویڈیو سے اسٹیکر</string>
     <string name="photo" formatted="false">تصویر اور آواز</string>
     <string name="legacy" formatted="false">ویب پی اسٹیکر لائیں</string>
-    <string name="batch" formatted="false">۳ سے ۳۰ ساکن تصاویر لائیں</string>
+    <string name="batch" formatted="false">۳ سے ۳۰ اسٹیکرز کا پیک لائیں</string>
     <string name="projects" formatted="false">میرے پروجیکٹ</string>
     <string name="packs" formatted="false">میرے پیک</string>
     <string name="blank" formatted="false">نیا خالی پروجیکٹ</string>
@@ -150,7 +150,7 @@
     <string name="replace_confirm" formatted="false">اس پیک میں اصل تصویر اور آواز بدلیں؟</string>
     <string name="static_pack" formatted="false">ساکن اسٹیکر</string>
     <string name="animated_pack" formatted="false">متحرک اسٹیکر</string>
-    <string name="select_batch" formatted="false">۳ سے ۳۰ ساکن تصاویر چنیں۔</string>
+    <string name="select_batch" formatted="false">۳ سے ۳۰ ساکن تصاویر یا ۳ سے ۳۰ متحرک WebP فائلیں چنیں۔ دونوں اقسام الگ رکھیں۔</string>
     <string name="need_image" formatted="false">پہلے تصویر یا عبارت کی تہہ دکھائیں۔</string>
     <string name="retry" formatted="false">دوبارہ کوشش کریں</string>
     <string name="italic" formatted="false">ترچھا</string>

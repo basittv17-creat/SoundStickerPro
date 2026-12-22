@@ -239,8 +239,11 @@ class Studio : Activity() {
         setContentView(root)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0,backCallback!!)
         worker.execute {
-            cacheDir.listFiles().orEmpty().filter { it.isFile && System.currentTimeMillis()-it.lastModified()>86400000 }
-                .forEach { it.delete() }
+            cacheDir.listFiles().orEmpty().filter {
+                (it.isFile || it.name.startsWith("batch-") && it.canonicalFile == File(cacheDir.canonicalFile,it.name)) &&
+                    System.currentTimeMillis()-it.lastModified()>86400000
+            }
+                .forEach { it.deleteRecursively() }
         }
         projectId = state?.getString("project")
         recordingTarget = state?.getString("recordTarget")

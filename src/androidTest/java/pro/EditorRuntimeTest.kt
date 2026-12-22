@@ -92,13 +92,32 @@ class EditorRuntimeTest {
             Animation(info).use { decoder ->
                 for (time in listOf(0,150)) {
                     decoder.frame(time).consumed { b ->
-                    assertEquals(0,Color.alpha(b.getPixel(256,256)))
-                    val c = b.getPixel(384,256)
-                    assertTrue(if (time == 0) Color.red(c)>200 else Color.blue(c)>200)
+                        assertEquals(0,Color.alpha(b.getPixel(256,256)))
+                        val c = b.getPixel(384,256)
+                        assertTrue(if (time == 0) Color.red(c)>200 else Color.blue(c)>200)
                     }
                 }
             }
         } finally { input.delete() }
+    }
+
+    @Test fun animatedBatchRetainsTimingAndMixedBatchRollsBack() {
+        val root = java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(),"import-test").toFile()
+        try {
+            fun frame(color: Int) = Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+            val animated = animateFrameSequence(listOf(120,180)) { frame(if (it == 0) Color.BLUE else Color.RED) }
+            val still = frame(Color.BLUE).consumed { it.staticSticker() }
+            val pack = importBatch(root,root,"Animated","Sticker",3) { _,file -> file.writeBytes(animated) }
+            assertTrue(pack.name.startsWith("v"))
+            validatePack(pack)
+            for (item in pack.items()) assertEquals(listOf(120,180),Webp.parse(item.readBytes()).frames.map { it.ms })
+            try {
+                importBatch(root,root,"Mixed","Sticker",3) { i,file -> file.writeBytes(if (i == 1) animated else still) }
+                fail("Mixed pack was published")
+            } catch (_: MixedBatch) {
+                assertEquals(listOf(pack),root.listFiles()!!.toList())
+            }
+        } finally { root.deleteRecursively() }
     }
 
     @Test fun wavTrimToOpusReadableByDeviceExtractor() {

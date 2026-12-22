@@ -39,7 +39,7 @@
     <string name="video" formatted="false">वीडियो से स्टिकर</string>
     <string name="photo" formatted="false">फ़ोटो और आवाज़</string>
     <string name="legacy" formatted="false">WebP स्टिकर लाएँ</string>
-    <string name="batch" formatted="false">३ से ३० स्थिर तस्वीरें लाएँ</string>
+    <string name="batch" formatted="false">३ से ३० स्टिकर का पैक लाएँ</string>
     <string name="projects" formatted="false">मेरे प्रोजेक्ट</string>
     <string name="packs" formatted="false">मेरे पैक</string>
     <string name="blank" formatted="false">नया खाली प्रोजेक्ट</string>
@@ -150,7 +150,7 @@
     <string name="replace_confirm" formatted="false">इस पैक में मूल तस्वीर और आवाज़ बदलें?</string>
     <string name="static_pack" formatted="false">स्थिर स्टिकर</string>
     <string name="animated_pack" formatted="false">एनिमेटेड स्टिकर</string>
-    <string name="select_batch" formatted="false">३ से ३० स्थिर तस्वीरें चुनें।</string>
+    <string name="select_batch" formatted="false">३ से ३० स्थिर तस्वीरें या ३ से ३० एनिमेटेड WebP फ़ाइलें चुनें। दोनों को अलग रखें।</string>
     <string name="need_image" formatted="false">पहले तस्वीर या शब्द की परत दिखाएँ।</string>
     <string name="retry" formatted="false">फिर कोशिश करें</string>
     <string name="italic" formatted="false">तिरछा</string>

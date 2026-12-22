@@ -39,7 +39,7 @@
     <string name="video" formatted="false">Video to sticker</string>
     <string name="photo" formatted="false">Photo + voice</string>
     <string name="legacy" formatted="false">Import a WebP sticker</string>
-    <string name="batch" formatted="false">Import 3–30 still images</string>
+    <string name="batch" formatted="false">Import a pack of 3–30 stickers</string>
     <string name="projects" formatted="false">My projects</string>
     <string name="packs" formatted="false">My packs</string>
     <string name="blank" formatted="false">New blank project</string>
@@ -150,7 +150,7 @@
     <string name="replace_confirm" formatted="false">Replace the original image and sound in this pack?</string>
     <string name="static_pack" formatted="false">Still stickers</string>
     <string name="animated_pack" formatted="false">Animated stickers</string>
-    <string name="select_batch" formatted="false">Select 3–30 still images.</string>
+    <string name="select_batch" formatted="false">Choose 3–30 still images or 3–30 animated WebP files. Keep the two types separate.</string>
     <string name="need_image" formatted="false">Add a visible picture or text layer first.</string>
     <string name="retry" formatted="false">Retry</string>
     <string name="italic" formatted="false">Italic</string>

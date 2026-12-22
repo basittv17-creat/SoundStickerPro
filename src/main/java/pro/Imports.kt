@@ -17,6 +17,48 @@ fun Studio.pick(code: Int, vararg types: String) {
     },code)
 }
 
+class MixedBatch : IllegalArgumentException()
+
+// Decode outside the provider lock. Publish only after every selection validates.
+fun importBatch(root: File, cache: File, title: String, description: String, count: Int,
+                copy: (Int,File) -> Unit): File {
+    require(StickerRules.isValidPackSize(count))
+    val prepared = java.nio.file.Files.createTempDirectory(cache.toPath(),"batch-").toFile()
+    try {
+        val source = prepared.child("source")
+        var animated = false
+        repeat(count) { i ->
+            checkpoint()
+            copy(i,source)
+            val motion = animation(source)
+            if (i == 0) animated = motion != null
+            if (animated != (motion != null)) throw MixedBatch()
+            val layer = EditorLayer("batch",if (animated) LayerKind.STICKER else LayerKind.IMAGE,
+                source.path,fit=Fit.FIT,length=motion?.duration ?: 0)
+            val file = prepared.child("${100+i}.webp")
+            val bytes = exportImage(listOf(layer))
+            if (!StorageGuard.hasSpace(prepared.usableSpace,bytes.size.toLong())) throw StorageFull()
+            file.atomic { it.write(bytes) }
+            StickerMetadataStore.write(file,StickerMetadata(accessibilityText=description))
+            validateSticker(file,animated)
+            check(source.delete())
+        }
+        prepared.refreshTray()
+        return synchronized(PackStore) {
+            val prefix = if (animated) "v" else "a"
+            PackStore.list(root)
+            var stamp = System.currentTimeMillis()
+            while (root.child(prefix+stamp).exists()) stamp++
+            PackStore.edit(root,prefix+stamp,title) { stage ->
+                for (file in checkNotNull(prepared.listFiles())) {
+                    checkpoint()
+                    StorageGuard.copyFile(file,stage.child(file.name),StickerRules.MAX_ANIMATED_WEBP_BYTES)
+                }
+            }
+        }
+    } finally { prepared.deleteRecursively() }
+}
+
 fun Studio.receive(code: Int, data: Intent) {
     if (code == 3) {
         val clip = data.clipData
@@ -25,22 +67,10 @@ fun Studio.receive(code: Int, data: Intent) {
         if (uris.size != clip.itemCount || uris.any { it.scheme != "content" }) { msg(S.select_batch); return }
         name(title=S.pack_name) { title ->
             work({
-                PackStore.edit(filesDir,"a"+System.currentTimeMillis(),title) { stage ->
-                    val temp = stage.child("source")
-                    try {
-                        uris.forEachIndexed { i,uri ->
-                            copyUri(uri,temp,StickerRules.MAX_IMAGE_BYTES)
-                            if (animation(temp) != null) throw UnsupportedMedia()
-                            val layer = EditorLayer("batch",LayerKind.IMAGE,temp.path,fit=Fit.FIT)
-                            val file = stage.child((100+i).toString()+".webp")
-                            file.writeBytes(exportImage(listOf(layer)))
-                            StickerMetadataStore.write(file,StickerMetadata(accessibilityText=s(S.sticker)))
-                            validateSticker(file,false)
-                        }
-                        stage.refreshTray()
-                    } finally { temp.delete() }
+                importBatch(filesDir,cacheDir,title,s(S.sticker),uris.size) { index,temp ->
+                    copyUri(uris[index],temp,StickerRules.MAX_IMAGE_BYTES)
                 }
-            }) { pack(it) }
+            },{ if (it is MixedBatch) msg(S.select_batch) else report(it) }) { pack(it) }
         }
         return
     }
