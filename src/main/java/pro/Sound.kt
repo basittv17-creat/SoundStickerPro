@@ -5,6 +5,14 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.*
 
+internal fun <T> requiredCodec(create: () -> T): T = try {
+    create()
+} catch (_: java.io.IOException) {
+    throw UnsupportedMedia()
+} catch (_: IllegalArgumentException) {
+    throw UnsupportedMedia()
+}
+
 object Sound {
     const val RATE = 48000
     const val MAX_SAMPLES = RATE * StickerRules.MAX_CLIP_MS / 1000

@@ -62,6 +62,12 @@ object PackStore {
     @Synchronized
     fun list(root: File): List<File> {
         val entries = root.listFiles() ?: throw IOException()
+        // Never expose abandoned staging folders or partially deleted packs.
+        entries.filter {
+            (it.name.startsWith(".stage-") || it.name.startsWith(".deleted-")) &&
+                StickerRules.isValidPackIdentifier(it.name.substringAfter('-')) &&
+                it.canonicalFile == File(root.canonicalFile,it.name)
+        }.forEach { it.deleteRecursively() }
         entries.filter { it.name.startsWith(".old-") }.forEach { old ->
             val id = old.name.removePrefix(".old-")
             if (StickerRules.isValidPackIdentifier(id)) {

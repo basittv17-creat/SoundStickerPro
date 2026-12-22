@@ -57,7 +57,7 @@
     <string name="missing" formatted="false">कुछ मीडिया नहीं खुला। निर्यात से पहले खराब परत हटाएँ या स्रोत बहाल करें।</string>
     <string name="canvas" formatted="false">स्टिकर कैनवास। परत खिसकाएँ या दो उँगलियों से घुमाएँ। परतों में संख्यात्मक नियंत्रण हैं।</string>
     <string name="layers" formatted="false">परतें</string>
-    <string name="selected" formatted="false">चुनी हुई परत बदलें</string>
+    <string name="selected">चुनी हुई परत बदलें · %1$s</string>
     <string name="add_text" formatted="false">शब्द या इमोजी जोड़ें</string>
     <string name="add_media" formatted="false">तस्वीर, स्टिकर या वीडियो जोड़ें</string>
     <string name="image" formatted="false">चित्र</string>

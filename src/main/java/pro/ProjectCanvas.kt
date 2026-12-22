@@ -98,6 +98,8 @@ class ProjectCanvasView(
     private val onSelect: (EditorLayer) -> Unit,
     private val onLayerChanged: (List<EditorLayer>) -> Unit
 ) : View(context) {
+    constructor(context: Context) : this(context, emptyList(), emptyMap(), null, {}, {})
+
     private var layers = initialLayers
     private var before = layers
     private var lastX = 0f

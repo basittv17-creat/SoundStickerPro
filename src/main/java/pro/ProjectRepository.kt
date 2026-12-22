@@ -167,9 +167,20 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
     @Synchronized
     fun delete(id: String): Boolean = dir(id).deleteRecursively()
 
+    private fun checkSources(folder: File, layers: List<EditorLayer>) {
+        val media = folder.child("media").canonicalFile
+        layers.asSequence().map { it.source }.distinct().forEach { source ->
+            val asset = File(source)
+            if (asset.isAbsolute) {
+                require(asset.canonicalFile == File(media,asset.name))
+            }
+        }
+    }
+
     @Synchronized
     fun updateLayers(id: String, layers: List<EditorLayer>): EditorProject {
         Layers.validate(layers)
+        checkSources(dir(id),layers)
         val state = checkNotNull(read(dir(id)))
         if (state.project.layers == layers) return state.project
         return commit(Journal(state.project.copy(layers = layers.toList()),
@@ -187,6 +198,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         val from = if (back) state.past else state.future
         val to = if (back) state.future else state.past
         val layers = from.lastOrNull() ?: return state.project
+        checkSources(dir(id),layers.layers)
         val pushed = (to + listOf(state.project.snapshot())).takeLast(historyLimit)
         val popped = from.dropLast(1)
         return commit(Journal(state.project.copy(layers = layers.layers, canvasColor = layers.color),
@@ -247,6 +259,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         val project = EditorProject(folder.name, name, updated,
             layers(p, "layer."), p.getProperty("canvasColor","0").toInt(), p.getProperty("pack",""), p.getProperty("original",""),
             StickerMetadata(p.getProperty("emoji","😊"), p.getProperty("description","Sound sticker")))
+        checkSources(folder,project.layers)
         if (!history) return Journal(project)
         val legacy = folder.child("history.properties")
         val data = if (!p.containsKey("undo.count") && legacy.isFile) properties(legacy) else p

@@ -85,16 +85,17 @@ fun Studio.openProject(id: String, change: (() -> EditorProject?)? = null) {
         projectId = id
         label(p.name,22f)
         label(s(if (board.images == null) S.missing else S.autosaved),14f)
+        if (board.images == null) button(S.retry) { openProject(id) }
         val list = p.layers
         if (list.none { it.id == selected }) selected = list.lastOrNull()?.id
         lateinit var current: Button
         val canvas = ProjectCanvasView(this,p.scene(),board.images.orEmpty(),selected,{ hit ->
             selected = hit.id
-            current.text = s(S.selected)+" · "+layerTitle(hit)
+            current.text = getString(S.selected,layerTitle(hit))
         }) { next -> saveLayers(p,next.filter { it.kind != LayerKind.BACKGROUND }) }
         body.addView(canvas,-1,dp(300))
         list.find { it.id == selected }?.let { l ->
-            current = button(s(S.selected)+" · "+layerTitle(l)) {
+            current = button(getString(S.selected,layerTitle(l))) {
                 layerMenu(p,list.single { it.id == selected })
             }
         }
@@ -105,7 +106,7 @@ fun Studio.openProject(id: String, change: (() -> EditorProject?)? = null) {
                 selected = l.id
                 canvas.selectedId = selected
                 canvas.invalidate()
-                current.text = s(S.selected)+" · "+layerTitle(l)
+                current.text = getString(S.selected,layerTitle(l))
                 layerMenu(p,l)
             }
         }

@@ -57,7 +57,7 @@
     <string name="missing" formatted="false">Some media could not be opened. Remove the damaged layer or restore its source before export.</string>
     <string name="canvas" formatted="false">Sticker canvas. Drag a layer or pinch and rotate. Numeric controls are available in Layers.</string>
     <string name="layers" formatted="false">Layers</string>
-    <string name="selected" formatted="false">Edit selected layer</string>
+    <string name="selected">Edit selected layer · %1$s</string>
     <string name="add_text" formatted="false">Add text or emoji</string>
     <string name="add_media" formatted="false">Add image, sticker or video</string>
     <string name="image" formatted="false">Image</string>

@@ -7,8 +7,9 @@
         <package android:name="com.whatsapp.w4b"/>
     </queries>
     <application
-        android:label="SoundSticker Pro"
+        android:label="@string/app_name"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:icon="@mipmap/logo"

@@ -3,7 +3,7 @@
 This checklist is a release gate, not a claim that the app is already approved.
 
 ## Engineering
-- [ ] Run unit tests, Android lint and Kotlin compilation successfully.
+- [x] Unit tests, Android lint, application and instrumentation Kotlin compilation passed in [source CI](https://github.com/basittv17-creat/SoundStickerPro/actions/runs/50994377535) on 335b81c. Confirm a green run for the exact current main revision before release.
 - [ ] Build a signed Android App Bundle (AAB) for Play Console only after source is complete and committed to main.
 - [ ] Confirm target SDK against the current Play Console policy on submission day.
 - [ ] Verify all bundled native libraries support 16 KB memory page sizes if native libraries are added.

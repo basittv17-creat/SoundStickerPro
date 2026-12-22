@@ -62,9 +62,9 @@ fun validateSound(file: File) {
 }
 
 private inline fun <T> codec(mime: String, format: MediaFormat, encode: Boolean, block: (MediaCodec) -> T): T {
-    val codec = try {
+    val codec = requiredCodec {
         if (encode) MediaCodec.createEncoderByType(mime) else MediaCodec.createDecoderByType(mime)
-    } catch (_: Exception) { throw UnsupportedMedia() }
+    }
     return try {
         codec.configure(format,null,null,if (encode) MediaCodec.CONFIGURE_FLAG_ENCODE else 0)
         codec.start()

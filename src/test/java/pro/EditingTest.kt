@@ -79,6 +79,33 @@ class EditingTest {
         assertEquals("ok",file.readText())
     }
 
+    @Test fun projectCannotReferenceAnotherProjectsMedia() = sandbox { root ->
+        val repo = ProjectRepository(root)
+        val a = repo.create("first")
+        val b = repo.create("second")
+        val source = repo.media(a.id).child("asset-photo").apply { writeText("private") }
+        val layer = EditorLayer("photo",LayerKind.IMAGE,source.path)
+        repo.updateLayers(a.id,listOf(layer))
+        assertThrows(IllegalArgumentException::class.java) { repo.updateLayers(b.id,listOf(layer)) }
+        assertEquals(layer,repo.load(a.id)!!.layers.single())
+        assertTrue(repo.load(b.id)!!.layers.isEmpty())
+    }
+
+    @Test fun interruptedDirectorySwapRecoversOriginal() = sandbox { root ->
+        val original = PackStore.edit(root,"a1","original") {}
+        assertTrue(original.renameTo(File(root,".old-a1")))
+        val stage = File(root,".stage-a1").apply { mkdir() }
+        stage.child("title").writeText("partial")
+        assertEquals("original",PackStore.list(root).single().title())
+        assertFalse(stage.exists())
+    }
+
+    @Test fun codecCreationFailureIsReportedWithoutSwallowingCancellation() {
+        assertThrows(UnsupportedMedia::class.java) { requiredCodec<Unit> { throw java.io.IOException() } }
+        assertThrows(UnsupportedMedia::class.java) { requiredCodec<Unit> { throw IllegalArgumentException() } }
+        assertThrows(CancellationException::class.java) { requiredCodec<Unit> { throw CancellationException() } }
+    }
+
     @Test fun onboardingAndFiveDays() {
         assertTrue(Reminders.offerTour(false,null))
         assertFalse(Reminders.offerTour(true,null))

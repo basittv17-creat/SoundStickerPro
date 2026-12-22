@@ -57,7 +57,7 @@
     <string name="missing" formatted="false">کچھ میڈیا نہیں کھلا۔ برآمد سے پہلے خراب تہہ ہٹائیں یا اصل فائل بحال کریں۔</string>
     <string name="canvas" formatted="false">اسٹیکر کینوس۔ تہہ کھینچیں یا دو انگلیوں سے گھمائیں۔ تہوں میں عددی کنٹرول موجود ہیں۔</string>
     <string name="layers" formatted="false">تہیں</string>
-    <string name="selected" formatted="false">منتخب تہہ بدلیں</string>
+    <string name="selected">منتخب تہہ بدلیں · %1$s</string>
     <string name="add_text" formatted="false">عبارت یا ایموجی لگائیں</string>
     <string name="add_media" formatted="false">تصویر، اسٹیکر یا ویڈیو لگائیں</string>
     <string name="image" formatted="false">تصویر</string>
