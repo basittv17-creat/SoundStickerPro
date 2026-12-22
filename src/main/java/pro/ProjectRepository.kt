@@ -67,6 +67,8 @@ object Layers {
 
     fun duplicate(layers: List<EditorLayer>, layer: EditorLayer): List<EditorLayer> {
         require(layer in layers && layer.kind != LayerKind.BACKGROUND)
+        require(layers.size < 100)
+        require(layer.kind != LayerKind.AUDIO || layers.count { it.kind == LayerKind.AUDIO } < 8)
         return layers.toMutableList().apply {
             add(indexOf(layer) + 1, layer.copy(id = newId(), locked = false))
         }
@@ -75,7 +77,7 @@ object Layers {
     fun remove(layers: List<EditorLayer>, layer: EditorLayer): List<EditorLayer> {
         require(layer in layers && !layer.locked)
         return layers.minus(layer).map {
-            if (it.linked == layer.id) it.copy(linked = "", start = it.start + layer.start) else it
+            if (it.linked == layer.id) it.copy(linked = "", start = (it.start.toLong() + layer.start).coerceAtMost(StickerRules.MAX_SOURCE_MS.toLong()).toInt()) else it
         }
     }
 
@@ -267,7 +269,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
             val n = data.getProperty("$key.count","0").toInt()
             require(n in 0..200)
             return (maxOf(0, n - historyLimit) until n).map {
-                Snapshot(layers(data, "$key.$it."),data.getProperty("$key.$it.canvasColor",project.canvasColor.toString()).toInt())
+                Snapshot(layers(data, "$key.$it.").also { saved -> checkSources(folder, saved) },data.getProperty("$key.$it.canvasColor",project.canvasColor.toString()).toInt())
             }
         }
         return Journal(project, stack("undo"), stack("redo"))
