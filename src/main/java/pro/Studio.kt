@@ -288,13 +288,16 @@ class Studio:Activity(){
     startActivity(Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").setPackage(pkg).putExtra("sticker_pack_id",d.name).putExtra("sticker_pack_name",File(d,"title").readText()).putExtra("sticker_pack_authority",packageName+".packs"))
    }
   }
-  button("Add another sticker"){pick(1,"*/*")}
+  button("Add another sticker"){pendingPackId=d.name;pick(1,if(d.name.startsWith("v"))"video/*" else "image/*")}
   button("Rename"){name{File(d,"title").writeText(it);pack(d)}}
   d.items().forEach{f->
    val iv=ImageView(this);body.addView(iv,-1,dp(156));show(iv,f)
+   button("Sticker details · Emoji and description"){editStickerMetadata(d,f)}
+   button("Save to gallery"){exportStickerToGallery(f,false)}
+   button("Share sticker image"){exportStickerToGallery(f,true)}
    button("Play sound"){play(f.sound())}
    button("Edit a copy"){src=f;snd=f.sound().takeIf{it.exists()};edit()}
-   button("Delete"){confirm{f.delete();f.sound().delete();File(d,"title").setLastModified(System.currentTimeMillis());pack(d)}}
+   button("Delete"){confirm{f.delete();f.sound().delete();StickerMetadataStore.delete(f);File(d,"title").setLastModified(System.currentTimeMillis());pack(d)}}
   }
   button("Delete pack"){confirm{d.deleteRecursively();home()}}
   button("Home"){home()}
