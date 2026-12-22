@@ -80,6 +80,7 @@ class Packs : ContentProvider() {
                             )
                         )
                     }
+                    setNotificationUri(context!!.contentResolver, uri)
                 }
             }
             "stickers" -> {
@@ -116,6 +117,7 @@ class Packs : ContentProvider() {
                             )
                         )
                     }
+                    setNotificationUri(context!!.contentResolver, uri)
                 }
             }
             else -> error("Unsupported provider path")
@@ -146,21 +148,37 @@ class Packs : ContentProvider() {
         )
     }
 
-    override fun getType(uri: Uri): String = when (uri.lastPathSegment?.substringAfterLast('.')) {
-        "opus" -> "audio/ogg"
-        "m4a" -> "audio/mp4"
-        "webp" -> "image/webp"
-        "png" -> "image/png"
-        else -> "vnd.android.cursor.dir/vnd.${uri.authority}.stickers"
+    override fun getType(uri: Uri): String {
+        val parts = uri.pathSegments
+        if (parts.isEmpty()) throw IllegalArgumentException("Unknown URI: $uri")
+        return when (parts[0]) {
+            "metadata" -> if (parts.size == 1) {
+                "vnd.android.cursor.dir/vnd.${uri.authority}.metadata"
+            } else {
+                "vnd.android.cursor.item/vnd.${uri.authority}.metadata"
+            }
+            "stickers" -> "vnd.android.cursor.dir/vnd.${uri.authority}.stickers"
+            "stickers_asset" -> when (uri.lastPathSegment?.substringAfterLast('.')) {
+                "opus" -> "audio/ogg"
+                "m4a" -> "audio/mp4"
+                "webp" -> "image/webp"
+                "png" -> "image/png"
+                else -> throw IllegalArgumentException("Unknown sticker asset URI: $uri")
+            }
+            else -> throw IllegalArgumentException("Unknown URI: $uri")
+        }
     }
 
-    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? =
+        throw UnsupportedOperationException("Not supported")
+
     override fun update(
         uri: Uri,
         values: ContentValues?,
         selection: String?,
         selectionArgs: Array<out String>?
-    ): Int = 0
+    ): Int = throw UnsupportedOperationException("Not supported")
 
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int =
+        throw UnsupportedOperationException("Not supported")
 }
