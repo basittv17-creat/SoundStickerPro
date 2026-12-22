@@ -109,7 +109,11 @@ class Packs : ContentProvider() {
                                 sticker.name,
                                 "😊",
                                 "Sound sticker",
-                                if (sound.isFile && StickerRules.isSupportedSoundFileName(sound.name)) {
+                                if (
+                                    sound.isFile &&
+                                    StickerRules.isSupportedSoundFileName(sound.name) &&
+                                    sound.length() in 1L..StickerRules.MAX_SOUND_BYTES
+                                ) {
                                     sound.name
                                 } else {
                                     ""
