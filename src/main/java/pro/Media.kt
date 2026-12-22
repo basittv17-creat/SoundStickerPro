@@ -82,7 +82,7 @@ fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
  val enc=MediaCodec.createEncoderByType("audio/opus")
  val mux=MediaMuxer(dest.path,MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG)
  try{
-  enc.configure(MediaFormat.createAudioFormat("audio/opus",48000,1).apply{setInteger("bitrate",32000)},null,null,1)
+  enc.configure(MediaFormat.createAudioFormat("audio/opus",48000,1).apply{setInteger("bitrate",32000)},null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
   enc.start()
   var track=-1;var at=0;var done=false
   val step=hz/48000.0*when(effect){2->0.8;3->1.3;else->1.0}
