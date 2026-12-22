@@ -19,7 +19,8 @@ Native Android sticker editor for creating and organizing visual stickers with o
 - Optional Google Play in-app update check, with a five-day reminder interval.
 - Vector-drawable launcher artwork.
 - English, Urdu and Hindi language selection scaffolding.
-- Unit tests for pack identifiers, sticker counts and sound/sticker file names.
+- Unit tests for pack identifiers, sticker counts, sound/sticker file names, offline project persistence, layer ordering and undo/redo history.
+- Offline project repository with atomic metadata writes, up to 100 layers per project and bounded 50-step undo/redo history (library layer; editor UI integration remains in progress).
 - GitHub Actions source verification workflow.
 
 ## Build prerequisites
