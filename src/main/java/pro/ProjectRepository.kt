@@ -18,14 +18,24 @@ data class EditorLayer(
     val scale: Float = 1f,
     val rotation: Float = 0f,
     val visible: Boolean = true,
-    val locked: Boolean = false
+    val locked: Boolean = false,
+    val textSize: Float = 0.085f,
+    val textColor: Int = -1,
+    val strokeWidth: Float = 2f,
+    val strokeColor: Int = -16777216,
+    val shadow: Boolean = true,
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val fontFamily: String = "sans-serif",
+    val textAlignment: String = "CENTER"
 )
 
 data class EditorProject(
     val id: String,
     val name: String,
     val updatedAt: Long,
-    val layers: List<EditorLayer>
+    val layers: List<EditorLayer>,
+    val canvasColor: Int = 0
 )
 
 /** Offline project storage with a durable, bounded undo/redo journal. */
@@ -78,7 +88,8 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
             validateLayers(layers)
             val name = p.getProperty("name", "Untitled project").take(80)
             val updated = p.getProperty("updatedAt", "0").toLong()
-            EditorProject(id, name, updated, layers)
+            val canvasColor = p.getProperty("canvasColor", "0").toIntOrNull() ?: 0
+            EditorProject(id, name, updated, layers, canvasColor)
         }.getOrNull()
     }
 
@@ -86,6 +97,14 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
     fun save(project: EditorProject) {
         validateLayers(project.layers)
         write(project.copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    @Synchronized
+    fun setCanvasColor(id: String, color: Int): EditorProject {
+        val current = load(id) ?: error("Project not found")
+        if (current.canvasColor == color) return current
+        write(current.copy(canvasColor = color, updatedAt = System.currentTimeMillis()))
+        return load(id)!!
     }
 
     @Synchronized
@@ -163,6 +182,10 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
             require(layer.x in -0.5f..1.5f && layer.y in -0.5f..1.5f) { "Layer position is outside canvas bounds" }
             require(layer.scale in 0.05f..10f)
             require(layer.rotation in -360f..360f) { "Layer rotation must be between -360 and 360 degrees" }
+            require(layer.textSize.isFinite() && layer.textSize in 0.02f..0.30f) { "Text size must be between 2% and 30%" }
+            require(layer.strokeWidth.isFinite() && layer.strokeWidth in 0f..12f) { "Text outline width must be between 0 and 12" }
+            require(layer.fontFamily in setOf("sans-serif", "serif", "monospace")) { "Unsupported font family" }
+            require(layer.textAlignment in setOf("LEFT", "CENTER", "RIGHT")) { "Unsupported text alignment" }
         }
     }
 
@@ -177,11 +200,24 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
             scale = p.getProperty(prefix + "scale", "1").toFloat(),
             rotation = p.getProperty(prefix + "rotation", "0").toFloat(),
             visible = p.getProperty(prefix + "visible", "true").toBoolean(),
-            locked = p.getProperty(prefix + "locked", "false").toBoolean()
+            locked = p.getProperty(prefix + "locked", "false").toBoolean(),
+            textSize = p.getProperty(prefix + "textSize", "0.085").toFloat(),
+            textColor = p.getProperty(prefix + "textColor", "-1").toInt(),
+            strokeWidth = p.getProperty(prefix + "strokeWidth", "2").toFloat(),
+            strokeColor = p.getProperty(prefix + "strokeColor", "-16777216").toInt(),
+            shadow = p.getProperty(prefix + "shadow", "true").toBoolean(),
+            bold = p.getProperty(prefix + "bold", "false").toBoolean(),
+            italic = p.getProperty(prefix + "italic", "false").toBoolean(),
+            fontFamily = p.getProperty(prefix + "fontFamily", "sans-serif"),
+            textAlignment = p.getProperty(prefix + "textAlignment", "CENTER")
         )
         require(layer.x.isFinite() && layer.y.isFinite() && layer.scale.isFinite() && layer.rotation.isFinite())
         require(layer.scale in 0.05f..10f)
         require(layer.id.matches(Regex("[A-Za-z0-9_-]{1,64}")))
+        require(layer.textSize.isFinite() && layer.textSize in 0.02f..0.30f)
+        require(layer.strokeWidth.isFinite() && layer.strokeWidth in 0f..12f)
+        require(layer.fontFamily in setOf("sans-serif", "serif", "monospace"))
+        require(layer.textAlignment in setOf("LEFT", "CENTER", "RIGHT"))
         return layer
     }
 
@@ -239,6 +275,15 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         p.setProperty(prefix + "rotation", layer.rotation.toString())
         p.setProperty(prefix + "visible", layer.visible.toString())
         p.setProperty(prefix + "locked", layer.locked.toString())
+        p.setProperty(prefix + "textSize", layer.textSize.toString())
+        p.setProperty(prefix + "textColor", layer.textColor.toString())
+        p.setProperty(prefix + "strokeWidth", layer.strokeWidth.toString())
+        p.setProperty(prefix + "strokeColor", layer.strokeColor.toString())
+        p.setProperty(prefix + "shadow", layer.shadow.toString())
+        p.setProperty(prefix + "bold", layer.bold.toString())
+        p.setProperty(prefix + "italic", layer.italic.toString())
+        p.setProperty(prefix + "fontFamily", layer.fontFamily)
+        p.setProperty(prefix + "textAlignment", layer.textAlignment)
     }
 
     private fun write(project: EditorProject) {
@@ -248,6 +293,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         val p = Properties()
         p.setProperty("name", project.name.take(80))
         p.setProperty("updatedAt", project.updatedAt.toString())
+        p.setProperty("canvasColor", project.canvasColor.toString())
         p.setProperty("layer.count", project.layers.size.toString())
         project.layers.forEachIndexed { i, layer -> writeLayer(p, "layer.$i.", layer) }
         atomicProperties(File(folder, "project.properties"), p)

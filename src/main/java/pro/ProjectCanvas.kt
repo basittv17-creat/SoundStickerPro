@@ -8,21 +8,31 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.PorterDuff
+import android.graphics.Typeface
 import android.media.MediaMetadataRetriever
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.min
 import kotlin.math.atan2
 import kotlin.math.hypot
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /** Lightweight native canvas for composing project image, video-frame and text layers. */
 class ProjectCanvasView(
     context: Context,
     initialLayers: List<EditorLayer>,
+    initialCanvasColor: Int = Color.TRANSPARENT,
     private val onLayerChanged: (List<EditorLayer>) -> Unit
 ) : View(context) {
     private var layers = initialLayers.toList()
+    private var canvasColor: Int = initialCanvasColor
     private val bitmaps = mutableMapOf<String, Bitmap>()
+    private val pendingBitmapIds = mutableSetOf<String>()
+    private val failedBitmapIds = mutableSetOf<String>()
+    private val decoder = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "SoundStickerCanvasDecoder").apply { isDaemon = true }
+    }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val selectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(91, 54, 210)
@@ -48,55 +58,152 @@ class ProjectCanvasView(
         contentDescription = "Sticker project canvas. Drag to move a layer; use two fingers to scale and rotate."
     }
 
+    fun setCanvasColor(color: Int) {
+        canvasColor = color
+        invalidate()
+    }
+
     fun updateLayers(next: List<EditorLayer>) {
         layers = next.toList()
         bitmaps.keys.filterNot { id -> layers.any { it.id == id } }.forEach { id ->
             bitmaps.remove(id)?.recycle()
         }
+        failedBitmapIds.retainAll(layers.map { it.id }.toSet())
         invalidate()
     }
 
     private fun bitmap(layer: EditorLayer): Bitmap? {
         bitmaps[layer.id]?.let { if (!it.isRecycled) return it }
         val file = java.io.File(layer.source)
-        if (!file.isFile) return null
-        val decoded = runCatching {
-            if (layer.kind == LayerKind.VIDEO_FRAME || file.extension.equals("mp4", true) || file.extension.equals("mov", true)) {
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(file.path)
-                    retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 768, 768)
-                } finally {
-                    retriever.release()
+        if (!file.isFile || layer.id in failedBitmapIds || !pendingBitmapIds.add(layer.id)) return null
+        try {
+            decoder.execute {
+                val decoded = runCatching {
+                    if (layer.kind == LayerKind.VIDEO_FRAME ||
+                        file.extension.equals("mp4", true) ||
+                        file.extension.equals("mov", true)
+                    ) {
+                        val retriever = MediaMetadataRetriever()
+                        try {
+                            retriever.setDataSource(file.path)
+                            retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 768, 768)
+                                ?: error("Could not decode the selected video frame")
+                        } finally {
+                            retriever.release()
+                        }
+                    } else {
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(file.path, bounds)
+                        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid project image" }
+                        var sample = 1
+                        while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > 768) sample *= 2
+                        val options = BitmapFactory.Options().apply {
+                            inSampleSize = sample
+                            inPreferredConfig = Bitmap.Config.ARGB_8888
+                        }
+                        BitmapFactory.decodeFile(file.path, options) ?: error("Could not decode project image")
+                    }
+                }.getOrNull()
+
+                val posted = post {
+                    pendingBitmapIds.remove(layer.id)
+                    if (decoded == null) failedBitmapIds.add(layer.id)
+                    if (decoded != null && isAttachedToWindow && layers.any { it.id == layer.id }) {
+                        if (bitmaps.size >= 12 && layer.id !in bitmaps) {
+                            bitmaps.keys.firstOrNull()?.let { bitmaps.remove(it)?.recycle() }
+                        }
+                        bitmaps.put(layer.id, decoded)?.takeIf { it !== decoded }?.recycle()
+                    } else {
+                        decoded?.recycle()
+                    }
+                    invalidate()
                 }
-            } else {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(file.path, bounds)
-                require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid project image" }
-                var sample = 1
-                while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > 768) sample *= 2
-                val options = BitmapFactory.Options().apply {
-                    inSampleSize = sample
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                }
-                BitmapFactory.decodeFile(file.path, options)
+                if (!posted) decoded?.recycle()
             }
-        }.getOrNull() ?: return null
-        bitmaps[layer.id] = decoded
-        return decoded
+        } catch (_: RejectedExecutionException) {
+            pendingBitmapIds.remove(layer.id)
+        }
+        return null
+    }
+
+    private fun drawTextLayer(canvas: Canvas, board: RectF, side: Float, layer: EditorLayer) {
+        val align = when (layer.textAlignment) {
+            "LEFT" -> Paint.Align.LEFT
+            "RIGHT" -> Paint.Align.RIGHT
+            else -> Paint.Align.CENTER
+        }
+        val typefaceStyle = (if (layer.bold) Typeface.BOLD else Typeface.NORMAL) or
+            (if (layer.italic) Typeface.ITALIC else Typeface.NORMAL)
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = align
+            textSize = (side * layer.textSize * layer.scale).coerceIn(12f, 160f)
+            typeface = Typeface.create(layer.fontFamily, typefaceStyle)
+            color = layer.textColor
+            style = Paint.Style.FILL
+        }
+        val maxWidth = board.width() * 0.9f
+        val lines = mutableListOf<String>()
+        layer.text.split('\n').forEach { original ->
+            var remaining = original
+            if (remaining.isEmpty()) {
+                lines.add("")
+            } else {
+                while (remaining.isNotEmpty()) {
+                    val fit = textPaint.breakText(remaining, true, maxWidth, null).coerceAtLeast(1)
+                    val splitAt = if (fit < remaining.length) {
+                        remaining.lastIndexOf(' ', fit - 1).takeIf { it > 0 } ?: fit
+                    } else fit
+                    lines.add(remaining.substring(0, splitAt).trimEnd())
+                    remaining = remaining.substring(splitAt).trimStart()
+                }
+            }
+        }
+        if (lines.isEmpty()) return
+        val metrics = textPaint.fontMetrics
+        val lineHeight = (metrics.descent - metrics.ascent) * 1.12f
+        val centerX = board.left + layer.x * board.width()
+        val centerY = board.top + layer.y * board.height()
+        val firstBaseline = centerY - (lines.size - 1) * lineHeight / 2f -
+            (metrics.ascent + metrics.descent) / 2f
+        val widest = lines.maxOf { textPaint.measureText(it) }
+        val selectionBounds = when (align) {
+            Paint.Align.LEFT -> RectF(centerX - 4f, firstBaseline + metrics.ascent - 4f,
+                centerX + widest + 4f, firstBaseline + (lines.size - 1) * lineHeight + metrics.descent + 4f)
+            Paint.Align.RIGHT -> RectF(centerX - widest - 4f, firstBaseline + metrics.ascent - 4f,
+                centerX + 4f, firstBaseline + (lines.size - 1) * lineHeight + metrics.descent + 4f)
+            else -> RectF(centerX - widest / 2f - 4f, firstBaseline + metrics.ascent - 4f,
+                centerX + widest / 2f + 4f, firstBaseline + (lines.size - 1) * lineHeight + metrics.descent + 4f)
+        }
+        canvas.save()
+        canvas.rotate(layer.rotation, centerX, centerY)
+        if (layer.strokeWidth > 0f) {
+            textPaint.style = Paint.Style.STROKE
+            textPaint.strokeJoin = Paint.Join.ROUND
+            textPaint.strokeWidth = layer.strokeWidth * side / 512f
+            textPaint.color = layer.strokeColor
+            textPaint.clearShadowLayer()
+            lines.forEachIndexed { index, line -> canvas.drawText(line, centerX, firstBaseline + index * lineHeight, textPaint) }
+        }
+        textPaint.style = Paint.Style.FILL
+        textPaint.color = layer.textColor
+        if (layer.shadow) textPaint.setShadowLayer(4f * side / 512f, side / 512f, 2f * side / 512f, Color.BLACK)
+        else textPaint.clearShadowLayer()
+        lines.forEachIndexed { index, line -> canvas.drawText(line, centerX, firstBaseline + index * lineHeight, textPaint) }
+        if (!transparentRender && selectedId == layer.id) canvas.drawRoundRect(selectionBounds, 6f, 6f, selectedPaint)
+        canvas.restore()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (transparentRender) canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-        else canvas.drawColor(Color.rgb(247, 245, 253))
+        else canvas.drawColor(if (canvasColor == Color.TRANSPARENT) Color.rgb(247, 245, 253) else canvasColor)
         val side = min(width, height).toFloat().coerceAtLeast(1f) * 0.92f
         val left = (width - side) / 2f
         val top = (height - side) / 2f
         val board = RectF(left, top, left + side, top + side)
-        paint.color = Color.WHITE
+        paint.color = if (canvasColor == Color.TRANSPARENT) Color.WHITE else canvasColor
         paint.style = Paint.Style.FILL
-        if (!transparentRender) canvas.drawRoundRect(board, 18f, 18f, paint)
+        if (!transparentRender && canvasColor == Color.TRANSPARENT) canvas.drawRoundRect(board, 18f, 18f, paint)
         canvas.save()
         canvas.clipRect(board)
         layers.filter { it.visible }.forEach { layer ->
@@ -118,25 +225,7 @@ class ProjectCanvasView(
                     if (!transparentRender && selectedId == layer.id) canvas.drawRoundRect(dst, 6f, 6f, selectedPaint)
                     canvas.restore()
                 }
-                LayerKind.TEXT -> {
-                    val centerX = board.left + layer.x * board.width()
-                    val centerY = board.top + layer.y * board.height()
-                    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        textAlign = Paint.Align.CENTER
-                        textSize = (side * 0.085f * layer.scale).coerceIn(12f, 96f)
-                        color = Color.WHITE
-                        setShadowLayer(4f, 1f, 2f, Color.BLACK)
-                        style = Paint.Style.FILL
-                    }
-                    canvas.save()
-                    canvas.rotate(layer.rotation, centerX, centerY)
-                    canvas.drawText(layer.text, centerX, centerY, textPaint)
-                    if (!transparentRender && selectedId == layer.id) {
-                        val bounds = RectF(centerX - side * .4f, centerY - textPaint.textSize, centerX + side * .4f, centerY + textPaint.textSize * .3f)
-                        canvas.drawRoundRect(bounds, 6f, 6f, selectedPaint)
-                    }
-                    canvas.restore()
-                }
+                LayerKind.TEXT -> drawTextLayer(canvas, board, side, layer)
                 LayerKind.AUDIO -> Unit
             }
         }
@@ -228,7 +317,7 @@ class ProjectCanvasView(
         return true
     }
 
-    fun renderToBitmap(size: Int = 512, transparent: Boolean = true): Bitmap {
+    fun renderToBitmap(size: Int = 512, transparent: Boolean = canvasColor == Color.TRANSPARENT): Bitmap {
         require(size in 128..2048)
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
@@ -248,6 +337,9 @@ class ProjectCanvasView(
     }
 
     override fun onDetachedFromWindow() {
+        decoder.shutdownNow()
+        pendingBitmapIds.clear()
+        failedBitmapIds.clear()
         bitmaps.values.forEach { if (!it.isRecycled) it.recycle() }
         bitmaps.clear()
         super.onDetachedFromWindow()

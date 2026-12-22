@@ -94,4 +94,52 @@ class ProjectRepositoryTest {
         }
     }
 
+    @Test fun persistsTextStyleAndCanvasBackground() {
+        val root=createTempDir(prefix="sound-project-style")
+        try {
+            val repo=ProjectRepository(root)
+            val project=repo.create("Styled project","styled")
+            val layer=EditorLayer(
+                "heading",LayerKind.TEXT,"",text="Sound Sticker",
+                textSize=.14f,textColor=0xffffcc00.toInt(),strokeWidth=4f,
+                strokeColor=0xff222222.toInt(),shadow=false,bold=true,italic=true,
+                fontFamily="serif",textAlignment="LEFT"
+            )
+            repo.updateLayers(project.id,listOf(layer))
+            repo.setCanvasColor(project.id,0xffdceeff.toInt())
+            val reopened=ProjectRepository(root).load(project.id)!!
+            assertEquals(layer,reopened.layers.single())
+            assertEquals(0xffdceeff.toInt(),reopened.canvasColor)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun legacyProjectDefaultsToTransparentCanvasAndDefaultTextStyle() {
+        val root=createTempDir(prefix="sound-project-legacy")
+        try {
+            val project=ProjectRepository(root).create("Legacy","legacy")
+            val text=EditorLayer("caption",LayerKind.TEXT,"",text="Old project")
+            ProjectRepository(root).updateLayers(project.id,listOf(text))
+            val reopened=ProjectRepository(root).load(project.id)!!
+            assertEquals(0,reopened.canvasColor)
+            assertEquals(.085f,reopened.layers.single().textSize,0.0001f)
+            assertEquals("CENTER",reopened.layers.single().textAlignment)
+        } finally { root.deleteRecursively() }
+    }
+
+    @Test fun rejectsUnsupportedTextStyleValues() {
+        val root=createTempDir(prefix="sound-project-style-validation")
+        try {
+            val repo=ProjectRepository(root)
+            val project=repo.create("Validation","style_validation")
+            try {
+                repo.updateLayers(project.id,listOf(EditorLayer("bad_font",LayerKind.TEXT,"",fontFamily="comic-sans")))
+                fail("Expected unsupported font to be rejected")
+            } catch (_:IllegalArgumentException) {}
+            try {
+                repo.updateLayers(project.id,listOf(EditorLayer("bad_size",LayerKind.TEXT,"",textSize=.5f)))
+                fail("Expected invalid text size to be rejected")
+            } catch (_:IllegalArgumentException) {}
+        } finally { root.deleteRecursively() }
+    }
+
 }

@@ -102,7 +102,7 @@ class Studio:Activity(){
   builder.show()
  }
  fun updates(manual:Boolean){
-  fun due()=System.currentTimeMillis()-prefs.getLong("shown",0)>=432000000L
+  fun due()=UpdateReminderPolicy.isDue(System.currentTimeMillis(),prefs.getLong("shown",0))
   if(!manual&&!due())return
   val manager=AppUpdateManagerFactory.create(this)
   manager.appUpdateInfo.addOnFailureListener{if(manual)msg("Google Play unavailable")}.addOnSuccessListener{info->
@@ -199,8 +199,15 @@ class Studio:Activity(){
   clear();activeProjectId=id
   label(p.name,22f)
   val visible=p.layers.filter{it.visible}
-  val canvasView=ProjectCanvasView(this,p.layers){updated->runCatching{projectRepo.updateLayers(id,updated)}.onFailure{msg(it.message?:"Could not save layer position")}}
+  val canvasView=ProjectCanvasView(this,p.layers,p.canvasColor){updated->runCatching{projectRepo.updateLayers(id,updated)}.onFailure{msg(it.message?:"Could not save layer position")}}
   body.addView(canvasView,LinearLayout.LayoutParams(-1,dp(340)))
+  button(t("Canvas background","کینوس کا پس منظر","कैनवास बैकग्राउंड")){
+   val labels=listOf(t("Transparent","شفاف","पारदर्शी"),t("White","سفید","सफेद"),t("Black","سیاہ","काला"),t("Light blue","ہلکا نیلا","हल्का नीला"),t("Golden","سنہری","सुनहरा"))
+   val colors=listOf(Color.TRANSPARENT,Color.WHITE,Color.BLACK,0xffdceeff.toInt(),0xffffd36b.toInt())
+   dialog(t("Canvas background","کینوس کا پس منظر","कैनवास बैकग्राउंड"),labels){choice->
+    runCatching{projectRepo.setCanvasColor(id,colors[choice]);canvasView.setCanvasColor(colors[choice])}.onFailure{msg(it.message?:"Could not save canvas background")}
+   }
+  }
   visible.filter{it.kind==LayerKind.AUDIO}.forEach{layer->button(t("Play project audio","پروجیکٹ کی آواز چلائیں","प्रोजेक्ट ऑडियो चलाएँ")){play(File(layer.source))}}
   button(t("Add text layer","متن کی لیئر شامل کریں","टेक्स्ट लेयर जोड़ें")){addProjectText(id)}
   button(t("Import image or video layer","تصویر یا ویڈیو لیئر شامل کریں","इमेज या वीडियो लेयर आयात करें")){activeProjectId=id;pickProjectMedia()}
@@ -305,6 +312,52 @@ class Studio:Activity(){
    projectRepo.updateLayers(id,p.layers+layer);openProject(id)
   }.show()
  }
+  fun editProjectText(id:String,layer:EditorLayer){
+  val fields=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),0)}
+  val text=EditText(this).apply{setText(layer.text);hint=t("Text or emoji","متن یا ایموجی","टेक्स्ट या इमोजी");minLines=2;maxLines=5}
+  val size=EditText(this).apply{hint=t("Text size (%)","متن کا سائز (%)","टेक्स्ट आकार (%)");inputType=8194 or 4096;setText((layer.textSize*100f).toString())}
+  val outline=EditText(this).apply{hint=t("Outline width (0–12)","آؤٹ لائن کی موٹائی (0–12)","आउटलाइन मोटाई (0–12)");inputType=8194 or 4096;setText(layer.strokeWidth.toString())}
+  val colors=listOf(t("White","سفید","सफेद"),t("Black","سیاہ","काला"),t("Yellow","پیلا","पीला"),t("Red","سرخ","लाल"),t("Blue","نیلا","नीला"),t("Green","سبز","हरा"))
+  val colorValues=listOf(Color.WHITE,Color.BLACK,0xffffff00.toInt(),Color.RED,Color.BLUE,Color.GREEN)
+  fun selectedColor(value:Int)=colorValues.indexOf(value).coerceAtLeast(0)
+  val color=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,colors);setSelection(selectedColor(layer.textColor))}
+  val alignments=listOf(t("Left","بائیں","बायाँ"),t("Center","درمیان","बीच"),t("Right","دائیں","दायाँ"))
+  val alignment=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,alignments);setSelection(listOf("LEFT","CENTER","RIGHT").indexOf(layer.textAlignment).coerceAtLeast(0))}
+  val fonts=listOf("Sans-serif","Serif","Monospace")
+  val fontValues=listOf("sans-serif","serif","monospace")
+  val font=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,fonts);setSelection(fontValues.indexOf(layer.fontFamily).coerceAtLeast(0))}
+  val bold=CheckBox(this).apply{text=t("Bold","موٹا","बोल्ड");isChecked=layer.bold}
+  val italic=CheckBox(this).apply{text=t("Italic","ترچھا","इटैलिक");isChecked=layer.italic}
+  val shadow=CheckBox(this).apply{text=t("Shadow","سایہ","छाया");isChecked=layer.shadow}
+  listOf(text,size,outline,color,alignment,font,bold,italic,shadow).forEach{fields.addView(it)}
+  AlertDialog.Builder(this).setTitle(t("Text style","متن کا انداز","टेक्स्ट शैली")).setView(fields)
+   .setNegativeButton(t("Cancel","منسوخ","रद्द करें"),null)
+   .setPositiveButton(t("Save","محفوظ کریں","सेव करें")){_,_->
+    val textSize=size.text.toString().toFloatOrNull()
+    val stroke=outline.text.toString().toFloatOrNull()
+    if(textSize==null||textSize !in 2f..30f||stroke==null||stroke !in 0f..12f){
+     msg(t("Text size must be 2–30% and outline 0–12","متن کا سائز 2–30% اور آؤٹ لائن 0–12 رکھیں","टेक्स्ट आकार 2–30% और आउटलाइन 0–12 रखें"))
+    }else runCatching{
+     val now=projectRepo.load(id)?:error("Project not found")
+     projectRepo.updateLayers(id,now.layers.map{current->
+      if(current.id==layer.id)current.copy(
+       text=text.text.toString().take(500),
+       textSize=textSize/100f,
+       textColor=colorValues[color.selectedItemPosition],
+       strokeWidth=stroke,
+       strokeColor=Color.BLACK,
+       shadow=shadow.isChecked,
+       bold=bold.isChecked,
+       italic=italic.isChecked,
+       fontFamily=fontValues[font.selectedItemPosition],
+       textAlignment=listOf("LEFT","CENTER","RIGHT")[alignment.selectedItemPosition]
+      )else current
+     })
+     layerManager(id)
+    }.onFailure{msg(it.message?:"Could not save text style")}
+   }.show()
+ }
+
  fun layerManager(id:String){
   val p=projectRepo.load(id)?:return
   clear();label("Layers · "+p.name,22f)
@@ -358,10 +411,7 @@ class Studio:Activity(){
    button(t("Rotate 15°","15° گھمائیں","15° घुमाएँ")){if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button};val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(rotation=(it.rotation+15f)%360f)else it});layerManager(id)}
    button(t("Reset transform","اصل پوزیشن بحال کریں","ट्रांसफ़ॉर्म रीसेट करें")){if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button};val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(x=.5f,y=.5f,scale=1f,rotation=0f)else it});layerManager(id)}
    button(if(layer.locked)t("Unlock layer","لیئر ان لاک کریں","लेयर अनलॉक करें") else t("Lock layer","لیئر لاک کریں","लेयर लॉक करें")){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(locked=!it.locked)else it});layerManager(id)}
-   if(layer.kind==LayerKind.TEXT)button(t("Edit text","متن تبدیل کریں","टेक्स्ट बदलें")){
-    val input=EditText(this).apply{setText(layer.text)}
-    AlertDialog.Builder(this).setTitle("Edit text layer").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(text=input.text.toString().take(300))else it});layerManager(id)}.show()
-   }
+   if(layer.kind==LayerKind.TEXT)button(t("Edit text and style","متن اور انداز تبدیل کریں","टेक्स्ट और शैली बदलें")){editProjectText(id,layer)}
    button(t("Duplicate layer","لیئر کی نقل بنائیں","लेयर की प्रतिलिपि बनाएँ")){
     val now=projectRepo.load(id)?:return@button
     if(now.layers.size>=100){msg(t("Layer limit reached","لیئر کی حد پوری ہو گئی","लेयर सीमा पूरी हो गई"));return@button}

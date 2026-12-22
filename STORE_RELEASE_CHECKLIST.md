@@ -10,6 +10,7 @@ This checklist is a release gate, not a claim that the app is already approved.
 - [ ] Test install, upgrade, uninstall and data retention on real devices.
 - [ ] Test first-run Learn/Skip onboarding and the three-dot How to use tutorial.
 - [ ] Test project thumbnails, timestamps, autosave and persistent undo/redo.
+- [ ] Test text style and canvas background persistence after closing and reopening a project.
 - [ ] Test custom sticker emoji/accessibility metadata refresh in WhatsApp.
 - [ ] Test gallery export and system share chooser on Android 10+.
 - [ ] Test low-memory, low-storage, interrupted conversion and unsupported codec cases.
