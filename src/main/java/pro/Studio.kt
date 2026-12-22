@@ -546,22 +546,7 @@ class Studio:Activity(){
   work({
    val f=File(cacheDir,if(code==2)"audio" else if(video)"clip" else "photo")
    val input=contentResolver.openInputStream(uri)?:error("Cannot open selected media")
-   input.use { stream ->
-    f.outputStream().buffered().use { output ->
-     val buffer=ByteArray(64*1024)
-     var total=0L
-     while(true){
-      ProcessingCancellation.ensureActive()
-      val n=stream.read(buffer)
-      if(n<0)break
-      total+=n
-      require(total<=limit){"Selected file is too large. Maximum: ${limit/(1024*1024)} MB"}
-      require(cacheDir.usableSpace>n+2L*1024*1024){"Not enough free storage"}
-      output.write(buffer,0,n)
-     }
-     require(total>0){"Selected file is empty"}
-    }
-   }
+   input.use { stream -> StorageGuard.copy(stream,f,limit) }
    f
   }){f->if(code==1){src=f;snd=if(video)f else null;if(activeProjectId!=null)addImportedLayerToProject(activeProjectId!!,f,video) else edit()}else{if(activeProjectId!=null)addImportedAudioToProject(activeProjectId!!,f) else {snd=f;msg("Sound attached")}}}
  }
