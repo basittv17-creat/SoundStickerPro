@@ -605,9 +605,11 @@ class Studio:Activity(){
   if(requested!=null){
    pendingPackId=null
    val target=list.firstOrNull{it.name==requested}
-   if(target==null){msg("This sticker type does not match the selected pack, or the pack is full");return}
-   save(target,File(target,"title").readText())
-   return
+   if(target!=null){
+    save(target,File(target,"title").readText())
+    return
+   }
+   msg("The selected pack is full or does not match this sticker type. Choose another pack.")
   }
   dialog("Save to",list.map{File(it,"title").readText()}+"New pack"){i->
    if(i==list.size){if(dirs().size>=10)msg("10 pack limit")else name{save(File(filesDir,kind+System.currentTimeMillis()),it)}}
