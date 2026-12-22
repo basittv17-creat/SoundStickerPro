@@ -12,17 +12,17 @@ Voice recording is started only after you choose the recording feature and grant
 
 ## Local storage
 
-Sticker projects, exported stickers, pack metadata and temporary media are stored in the app's private storage. They remain on the device until you delete them, clear the app's data or uninstall the app. The app may create temporary files during conversion and removes temporary files when they are no longer needed. If you choose Save to gallery or Share sticker, the selected WebP image is copied to Pictures/SoundSticker Pro through Android's MediaStore. Sharing is initiated only after your tap, and the receiving app handles the shared copy under its own policies.
+Sticker projects, exported stickers, pack metadata and temporary media are stored in the app's private storage. The editor saves a project when you import media, including when editing a pack copy. Undo history and a previous project snapshot can retain removed layers and their media. Delete the entire project to remove those copies. The app may create temporary files during conversion and removes temporary files when they are no longer needed. If you choose Save to gallery or Share sticker, the selected WebP image is copied to Pictures/SoundSticker Pro through Android's MediaStore. Sharing is initiated only after your tap, and the receiving app handles the shared copy under its own policies.
 
 ## Network access
 
-The app requests Internet access for user-initiated online functions, including checking Google Play in-app update availability and opening help or policy links. It does not use this permission to access WhatsApp's private files, chats, contacts or databases.
+The app requests Internet access. Google Play may check for updates when you open or resume the app or request a check. Opening the full policy launches your browser and connects to GitHub. It does not use this permission to access WhatsApp's private files, chats, contacts or databases.
 
 Google Play's update service is governed by Google's privacy terms. When you add a sticker pack to WhatsApp, Android hands the selected pack to WhatsApp. WhatsApp then processes it under WhatsApp's own terms and privacy policy.
 
 ## Sharing
 
-Nothing is shared automatically. You choose when to export or add a sticker pack to WhatsApp or another app. Once shared, the receiving app's handling of that content is outside SoundSticker Pro's control.
+The Android sticker provider is protected by the com.whatsapp.sticker.READ permission. Apps holding this permission can query eligible pack names and sticker details and read their images and optional sounds, including during refresh. The provider does not expose project sources or edits outside packs. You choose when to send an add-pack request or open the system share chooser. Once shared, the receiving app's handling of that content is outside SoundSticker Pro's control.
 
 ## Analytics and advertising
 
@@ -42,7 +42,7 @@ SoundSticker Pro is a general-purpose media utility and does not knowingly colle
 
 ## Data deletion and contact
 
-Delete projects from inside the app where available, or clear SoundSticker Pro storage/uninstall the app to remove locally stored app data. Content already shared to another app must be deleted from that app separately.
+Delete projects from inside the app where available, or clear SoundSticker Pro storage/uninstall the app to remove locally stored app data. Gallery copies remain in Pictures after uninstall. Remove those with your gallery app. Content already shared to another app must be deleted from that app separately.
 
 For privacy questions, contact the developer through the contact details shown on the app's Google Play listing.
 
