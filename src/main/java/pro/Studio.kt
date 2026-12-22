@@ -323,6 +323,7 @@ class Studio:Activity(){
   val color=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,colors);setSelection(selectedColor(layer.textColor))}
   val alignments=listOf(t("Left","بائیں","बायाँ"),t("Center","درمیان","बीच"),t("Right","دائیں","दायाँ"))
   val alignment=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,alignments);setSelection(listOf("LEFT","CENTER","RIGHT").indexOf(layer.textAlignment).coerceAtLeast(0))}
+  val fonts=listOf("Sans-serif","Serif","Monospace")
   val fontValues=listOf("sans-serif","serif","monospace")
   val font=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,fonts);setSelection(fontValues.indexOf(layer.fontFamily).coerceAtLeast(0))}
   val bold=CheckBox(this).apply{text=t("Bold","موٹا","बोल्ड");isChecked=layer.bold}
