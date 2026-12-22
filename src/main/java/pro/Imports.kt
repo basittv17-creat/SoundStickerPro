@@ -135,6 +135,10 @@ fun Studio.record() {
         return
     }
     if (recorder != null || projectId == null) return
+    if ((repo.load(checkNotNull(projectId))?.layers.orEmpty()).count { it.kind == LayerKind.AUDIO } >= 8) {
+        report(TooLarge())
+        return
+    }
     stopAudio()
     if (!StorageGuard.hasSpace(cacheDir.usableSpace, 128L * 1024L)) {
         report(StorageFull())
