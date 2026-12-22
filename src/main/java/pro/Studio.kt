@@ -545,23 +545,39 @@ class Studio:Activity(){
   iv.setImageDrawable(drawable);(drawable as? Animatable)?.start()
  }
  fun play(f:File){
-  if(!f.exists()){msg("No audio");return}
-  player?.release()
+  if(!f.isFile){msg("No audio");return}
+  stopAudio()
   val next=MediaPlayer()
   player=next
+  next.setOnPreparedListener{prepared->
+   if(player===prepared&&!isFinishing){
+    runCatching{prepared.start()}.onFailure{
+     if(player===prepared)player=null
+     runCatching{prepared.reset()}
+     runCatching{prepared.release()}
+     msg(it.message?:"Could not play audio")
+    }
+   }else runCatching{prepared.release()}
+  }
+  next.setOnCompletionListener{completed->
+   if(player===completed)player=null
+   runCatching{completed.release()}
+  }
+  next.setOnErrorListener{failed,_,_->
+   if(player===failed)player=null
+   runCatching{failed.reset()}
+   runCatching{failed.release()}
+   msg("Could not play audio")
+   true
+  }
   runCatching{
    next.setDataSource(f.path)
-   next.setOnCompletionListener{completed->completed.release();if(player===completed)player=null}
-   next.prepare();next.start()
-  }.onFailure{next.release();if(player===next)player=null;msg(it.message?:"Could not play audio")}
- }
- fun stopAudio(){
-  val active=player
-  player=null
-  active?.let{
-   runCatching{if(it.isPlaying)it.stop()}
-   runCatching{it.reset()}
-   runCatching{it.release()}
+   next.prepareAsync()
+  }.onFailure{
+   if(player===next)player=null
+   runCatching{next.reset()}
+   runCatching{next.release()}
+   msg(it.message?.takeIf{message->message.isNotBlank()}?:"Could not play audio")
   }
  }
  fun pick(code:Int,type:String)=startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_MIME_TYPES,if(code==2)arrayOf("audio/*","video/*") else arrayOf(type)),code)
@@ -847,7 +863,20 @@ class Studio:Activity(){
    else save(list[i],File(list[i],"title").readText())
   }
  }
- fun stopRecording(){recorder?.let{r->recorder=null;runCatching{r.stop();snd=File(cacheDir,"voice.m4a")}.onFailure{msg("Recording too short")};r.release()}}
+ fun stopRecording(){
+  val active=recorder?:return
+  recorder=null
+  val output=File(cacheDir,"voice.m4a")
+  val stopped=runCatching{active.stop();true}.getOrDefault(false)
+  runCatching{active.reset()}
+  runCatching{active.release()}
+  if(stopped&&output.isFile&&output.length()>=512L){
+   snd=output
+  }else{
+   output.delete()
+   if(!isFinishing)msg("Recording too short")
+  }
+ }
  override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
   super.onRequestPermissionsResult(requestCode,permissions,grantResults)
   if(requestCode==4){
