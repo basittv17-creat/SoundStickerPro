@@ -20,12 +20,12 @@ Native Android sticker editor for creating and organizing visual stickers with o
 - Vector-drawable launcher artwork.
 - English, Urdu and Hindi language selection scaffolding.
 - Unit tests for pack identifiers, sticker counts, sound/sticker file names, offline project persistence, layer ordering and undo/redo history.
-- Offline project gallery integrated into the native editor, with project creation from selected media, rename/delete, text layers, visibility toggles, layer ordering and in-session undo/redo.
+- Offline project gallery integrated into the native editor, with thumbnails, last-edited timestamps, blank project creation, rename/delete, text layers, visibility toggles, layer ordering and durable undo/redo.
 - Batch import of 3–30 legacy images into a normalized static WebP pack, with per-image size checks and generated tray icon.
 - Offline project repository with atomic metadata writes, up to 100 layers per project and a durable 50-step undo/redo journal that survives app restarts.
 - Native compositing canvas for image, video-frame and text layers, with touch-to-move, scale, rotate, visibility, locking and layer ordering.
 - Project export to 512 × 512 WebP sticker with optional voice audio transcoded to Ogg Opus and validated against file-size and duration limits.
-- First-launch six-step tutorial with Skip, Next and Back controls, also available from the three-dot menu.
+- First-launch Learn now / Skip choice and six-step tutorial with Next and Back controls, also available from the three-dot menu.
 - Per-sticker emoji and accessibility descriptions, exposed through the WhatsApp sticker ContentProvider.
 - Save individual WebP stickers to the Android Pictures gallery or share them through Android's system chooser.
 - Add another sticker directly to its originating static or animated pack.
