@@ -105,7 +105,8 @@ class Studio:Activity(){
  fun projectGallery(){
   clear();activeProjectId=null
   label("My Projects",22f)
-  button("Create project from current media"){if(src==null)msg("Choose a photo, video or old sticker first")else createProjectFromCurrent()}
+  button("New blank project"){name{title->runCatching{val project=projectRepo.create(title);openProject(project.id)}.onFailure{msg(it.message?:"Could not create project")}}}
+  button("Create project from current media"){if(src==null)msg("Import media from the home screen first")else createProjectFromCurrent()}
   val projects=projectRepo.list()
   if(projects.isEmpty())label("No saved projects yet. Import media, edit it, then save as a project.")
   projects.forEach{p->
@@ -120,6 +121,7 @@ class Studio:Activity(){
   name{title->
    runCatching{
     val p=projectRepo.create(title)
+   try{
     val folder=File(File(filesDir,"projects"),p.id)
     val media=File(folder,"media").apply{mkdirs()}
     val suffix=if(source.name=="clip")".mp4" else if(source.name=="photo")".webp" else "."+source.extension
@@ -134,6 +136,7 @@ class Studio:Activity(){
     }
     projectRepo.updateLayers(p.id,layers)
     openProject(p.id)
+   }catch(error:Throwable){projectRepo.delete(p.id);throw error}
    }.onFailure{msg(it.message?:"Could not save project")}
   }
  }
@@ -220,6 +223,7 @@ class Studio:Activity(){
   val input=EditText(this).apply{hint="Enter text or emoji"}
   AlertDialog.Builder(this).setTitle("New text layer").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Add"){_,_->
    val p=projectRepo.load(id)?:return@setPositiveButton
+   if(p.layers.size>=100){msg("A project can contain at most 100 layers");return@setPositiveButton}
    val layer=EditorLayer("text_"+System.currentTimeMillis(),LayerKind.TEXT,"",text=input.text.toString().take(300))
    projectRepo.updateLayers(id,p.layers+layer);openProject(id)
   }.show()
