@@ -49,13 +49,11 @@ class StickerRulesTest {
 
     @Test fun rejectsEmptyAndUnsupportedSoundFiles() {
         val file = File.createTempFile("sound", ".mp3")
-        try {
-            assertFalse(StickerRules.isValidSoundFile(file, 1_000))
-            file.renameTo(File(file.parentFile, file.nameWithoutExtension + ".opus"))
-            val opus = File(file.parentFile, file.nameWithoutExtension + ".opus")
-            assertFalse(StickerRules.isValidSoundFile(opus, 1_000))
-            opus.delete()
-        }
+        assertFalse(StickerRules.isValidSoundFile(file, 1_000))
+        val opus = File(file.parentFile, file.nameWithoutExtension + ".opus")
+        check(file.renameTo(opus))
+        assertFalse(StickerRules.isValidSoundFile(opus, 1_000))
+        opus.delete()
     }
 
 }
