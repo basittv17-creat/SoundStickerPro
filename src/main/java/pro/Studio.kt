@@ -32,6 +32,7 @@ class Studio : Activity() {
     var recordDialog: AlertDialog? = null
     var player: MediaPlayer? = null
     private var tutorial: Int? = null
+    private var persisting = false
     private var job: Future<*>? = null
     private var pendingResult: Pair<Int,Intent>? = null
     private var checking = false
@@ -171,7 +172,7 @@ class Studio : Activity() {
         (body.parent as ScrollView).scrollTo(0,0)
     }
 
-    fun <T> work(task: () -> T, failed: (Throwable) -> Unit = ::report, finish: (T) -> Unit) {
+    fun <T> work(task: () -> T, failed: (Throwable) -> Unit = ::report, persist: Boolean = false, finish: (T) -> Unit) {
         if (job != null || isDestroyed || isFinishing) return
         stopAudio()
         val d = dialog(AlertDialog.Builder(this).setTitle(S.processing).setView(ProgressBar(this))
@@ -182,6 +183,7 @@ class Studio : Activity() {
             d.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
             thread?.interrupt()
         }
+        persisting = persist
         job = worker.submit {
             thread = Thread.currentThread()
             val result = runCatching {
@@ -359,7 +361,7 @@ class Studio : Activity() {
         super.onStop()
     }
     override fun onDestroy() {
-        job?.cancel(true)
+        if (!persisting) job?.cancel(true)
         dialogs.toList().forEach { it.dismiss() }
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCallback!!)
         super.onDestroy()

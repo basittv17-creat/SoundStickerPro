@@ -23,6 +23,31 @@ import kotlin.math.sin
 class EditorRuntimeTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Test fun transparentPixelsSelectTheLayerUnderneath() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val bottom = EditorLayer("bottom",LayerKind.IMAGE,"a",fit=Fit.FIT)
+            val top = bottom.copy(id="top",rotation=90f)
+            val base = Bitmap.createBitmap(2,2,Bitmap.Config.ARGB_8888)
+            val overlay = Bitmap.createBitmap(2,2,Bitmap.Config.ARGB_8888)
+            try {
+                base.eraseColor(Color.RED)
+                overlay.setPixel(0,0,Color.BLUE)
+                val view = ProjectCanvasView(context,listOf(bottom,top),
+                    mapOf("bottom" to base,"top" to overlay),null,{},{})
+                view.layout(0,0,512,512)
+                fun tap(x: Float): String? {
+                    for (action in listOf(android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP)) {
+                        val e = android.view.MotionEvent.obtain(0L,0L,action,x,128f,0)
+                        try { assertTrue(view.onTouchEvent(e)) } finally { e.recycle() }
+                    }
+                    return view.selectedId
+                }
+                assertEquals("bottom",tap(128f))
+                assertEquals("top",tap(384f))
+            } finally { base.recycle(); overlay.recycle() }
+        }
+    }
+
     @Test fun nativeHomeHasMediaAndProjectActions() {
         fun titles(v: View): List<String> = when (v) {
             is Button -> listOf(v.text.toString())

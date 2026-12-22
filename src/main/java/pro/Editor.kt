@@ -25,14 +25,16 @@ fun Studio.home() {
     }
 }
 
-fun Studio.projectGallery() {
+fun Studio.projectGallery(page: Int = 0) {
     clear("gallery")
     label(s(S.projects),22f)
     button(S.blank) { name { title -> work({ repo.create(title) }) { openProject(it.id) } } }
     button(S.home) { home() }
     work({ repo.list() }) { projects ->
         if (projects.isEmpty()) label(s(S.empty))
-        projects.forEach { p ->
+        val offset = (page * 12).coerceAtMost((projects.lastIndex.coerceAtLeast(0)/12)*12)
+        if (offset > 0) button(S.back) { projectGallery(offset/12-1) }
+        projects.drop(offset).take(12).forEach { p ->
             val iv = ImageView(this)
             body.addView(iv,-1,dp(112))
             thumbnail(iv,p.name) { Composition(p.withLegacyAnimations().scene()).use { it.render(size=160) } }
@@ -44,6 +46,7 @@ fun Studio.projectGallery() {
             } }
             button(s(S.delete)+" · "+p.name) { confirm { work({ check(repo.delete(p.id)) }) { projectGallery() } } }
         }
+        if (offset+12 < projects.size) button(S.next) { projectGallery(offset/12+1) }
     }
 }
 
@@ -79,7 +82,7 @@ fun Studio.openProject(id: String, change: (() -> EditorProject?)? = null) {
     work({
         val p = checkNotNull(if (change != null) change() else repo.load(id)).withLegacyAnimations()
         Board(p,runCatching { Composition(p.scene()).use { it.first() } }.getOrNull())
-    },::failed) { board ->
+    },::failed,persist = change != null) { board ->
         val p = board.p
         clear("editor")
         projectId = id
@@ -163,7 +166,7 @@ private fun Studio.layerTitle(l: EditorLayer): String {
         LayerKind.BACKGROUND -> S.background
     }
     return listOfNotNull(s(type),l.name.ifBlank { l.text.take(30) }.takeIf { it.isNotEmpty() },
-        if (l.locked) "🔒" else null,if (!l.visible) "◌" else null).joinToString(" · ")
+        if (l.locked) s(S.locked) else null,if (!l.visible) s(S.hidden) else null).joinToString(" · ")
 }
 
 private fun Studio.layerMenu(p: EditorProject, l: EditorLayer) {

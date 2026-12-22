@@ -27,6 +27,26 @@ class EditingTest {
         assertNull(repo.load(p.id))
     }
 
+    @Test fun brokenHistoryDoesNotRestoreAnOlderScene() = sandbox { root ->
+        val repo = ProjectRepository(root)
+        val id = repo.create("draft").id
+        val layer = EditorLayer("t",LayerKind.TEXT,"",text="current")
+        repo.updateLayers(id,listOf(layer))
+        repo.setCanvasColor(id,123)
+        repo.undo(id)
+        val file = root.child(id).child("project.properties")
+        val data = java.util.Properties()
+        file.inputStream().use { data.load(it) }
+        data.setProperty("undo.count","broken")
+        file.atomic { data.store(it,null) }
+        val reopened = ProjectRepository(root)
+        val saved = reopened.rename(id,"new")
+        assertEquals(listOf(layer),saved.layers)
+        assertEquals(0,saved.canvasColor)
+        assertEquals(123,reopened.redo(id)!!.canvasColor)
+        assertEquals(0,reopened.undo(id)!!.canvasColor)
+    }
+
     @Test fun lockDuplicateDeleteAndInvalidState() = sandbox { root ->
         val repo = ProjectRepository(root)
         val p = repo.create("locked")

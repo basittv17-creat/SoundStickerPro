@@ -235,7 +235,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
     private fun parse(folder: File, file: File, history: Boolean): Journal {
         val p = properties(file)
         fun layers(data: Properties, key: String): List<EditorLayer> {
-            val count = data.getProperty(key + "count").toInt()
+            val count = requireNotNull(data.getProperty(key + "count")).toInt()
             require(count in 0..100)
             val prefix = if (key == "layer.") key else key + "layer."
             return List(count) { index ->
@@ -264,14 +264,22 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         checkSources(folder,project.layers)
         if (!history) return Journal(project)
         val legacy = folder.child("history.properties")
-        val data = if (!p.containsKey("undo.count") && legacy.isFile) properties(legacy) else p
-        fun stack(key: String): List<Snapshot> {
+        // A journal error must never roll a valid current scene back to the backup.
+        val data = if (!p.containsKey("undo.count") && legacy.isFile) {
+            try { properties(legacy) } catch (_: IllegalArgumentException) { return Journal(project) }
+        } else p
+        fun stack(key: String): List<Snapshot> = try {
             val n = data.getProperty("$key.count","0").toInt()
             require(n in 0..200)
-            return (maxOf(0, n - historyLimit) until n).map {
-                Snapshot(layers(data, "$key.$it.").also { saved -> checkSources(folder, saved) },data.getProperty("$key.$it.canvasColor",project.canvasColor.toString()).toInt())
+            (maxOf(0, n - historyLimit) until n).mapNotNull {
+                val prefix = "$key.$it."
+                try {
+                    val saved = layers(data,prefix)
+                    checkSources(folder,saved)
+                    Snapshot(saved,data.getProperty(prefix+"canvasColor",project.canvasColor.toString()).toInt())
+                } catch (_: IllegalArgumentException) { null }
             }
-        }
+        } catch (_: IllegalArgumentException) { emptyList() }
         return Journal(project, stack("undo"), stack("redo"))
     }
 

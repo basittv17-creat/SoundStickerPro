@@ -135,7 +135,15 @@ class ProjectCanvasView(
         val x = ((event.x-leftEdge)/side-layer.x)*512/layer.scale
         val y = ((event.y-topEdge)/side-layer.y)*512/layer.scale
         val a = Math.toRadians(-layer.rotation.toDouble()).toFloat()
-        return LayerPainter.bounds(layer,bitmaps[layer.id]).contains(x*cos(a)-y*sin(a),x*sin(a)+y*cos(a))
+        val localX = x*cos(a)-y*sin(a)
+        val localY = x*sin(a)+y*cos(a)
+        val bitmap = bitmaps[layer.id]
+        val box = LayerPainter.bounds(layer,bitmap)
+        if (!box.contains(localX,localY)) return false
+        if (bitmap == null || !bitmap.hasAlpha() || bitmap.config == Bitmap.Config.HARDWARE) return true
+        val px = ((localX-box.left)*bitmap.width/box.width()).toInt().coerceIn(0,bitmap.width-1)
+        val py = ((localY-box.top)*bitmap.height/box.height()).toInt().coerceIn(0,bitmap.height-1)
+        return Color.alpha(bitmap.getPixel(px,py)) != 0
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -171,11 +179,11 @@ class ProjectCanvasView(
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
-                parent.requestDisallowInterceptTouchEvent(false)
+                parent?.requestDisallowInterceptTouchEvent(false)
                 layers = before
             }
             MotionEvent.ACTION_UP -> {
-                parent.requestDisallowInterceptTouchEvent(false)
+                parent?.requestDisallowInterceptTouchEvent(false)
                 if (layers != before) onLayerChanged(layers)
                 performClick()
             }

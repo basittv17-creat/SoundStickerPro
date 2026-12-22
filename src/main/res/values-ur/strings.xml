@@ -167,4 +167,6 @@
     <string name="remove_voice_confirm">اس اسٹیکر کی آواز ہٹا دیں؟</string>
     <string name="damaged_pack">پیک کی مرمت درکار ہے</string>
     <string name="remove_sound_hint">آواز خراب ہے۔ تصویر رکھنے کے لیے آواز ہٹائیں۔</string>
+    <string name="hidden">پوشیدہ</string>
+    <string name="locked">مقفل</string>
 </resources>
