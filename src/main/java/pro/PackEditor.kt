@@ -195,7 +195,16 @@ private fun Studio.gallery(sticker: File, share: Boolean) {
         val uri = checkNotNull(contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values))
         try {
             checkNotNull(contentResolver.openOutputStream(uri,"w")).use { out ->
-                sticker.inputStream().use { it.copyTo(out) }
+                sticker.inputStream().use { input ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        checkpoint()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) throw java.io.IOException()
+                        out.write(buffer,0,count)
+                    }
+                }
             }
             checkpoint()
             check(contentResolver.update(uri,ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING,0) },null,null) == 1)
