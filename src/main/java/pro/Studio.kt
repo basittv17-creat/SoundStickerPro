@@ -140,26 +140,65 @@ class Studio:Activity(){
   clear();activeProjectId=id
   label(p.name,22f)
   val visible=p.layers.filter{it.visible}
-  visible.filter{it.kind==LayerKind.IMAGE||it.kind==LayerKind.STICKER||it.kind==LayerKind.VIDEO_FRAME}.forEach{layer->
-   val file=File(layer.source)
-   if(file.isFile)runCatching{
-    val iv=ImageView(this);body.addView(iv,-1,dp(190))
-    if(file.extension.equals("webp",true))show(iv,file)
-    else if(file.extension.equals("mp4",true)){
-     val retriever=MediaMetadataRetriever()
-     try{retriever.setDataSource(file.path);iv.setImageBitmap(retriever.getScaledFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,512,512))}finally{retriever.release()}
-    }else iv.setImageBitmap(BitmapFactory.decodeFile(file.path))
-   }
-  }
-  visible.filter{it.kind==LayerKind.TEXT}.forEach{label(it.text,22f)}
+  val canvasView=ProjectCanvasView(this,p.layers){updated->runCatching{projectRepo.updateLayers(id,updated)}.onFailure{msg(it.message?:"Could not save layer position")}}
+  body.addView(canvasView,LinearLayout.LayoutParams(-1,dp(340)))
   visible.filter{it.kind==LayerKind.AUDIO}.forEach{layer->button("Play project audio"){play(File(layer.source))}}
   button("Add text layer"){addProjectText(id)}
-  button("Import another image or video layer"){activeProjectId=id;pick(1,"image/*")}
+  button("Import image or video layer"){activeProjectId=id;pickProjectMedia()}
+  button("Add or replace voice audio"){activeProjectId=id;pick(2,"*/*")}
   button("Layers manager"){layerManager(id)}
   button("Undo"){projectRepo.undo(id);openProject(id)}
   button("Redo"){projectRepo.redo(id);openProject(id)}
+  button("Export project as sticker"){exportProject(id,canvasView)}
   button("Rename project"){name{projectRepo.rename(id,it);openProject(id)}}
   button("Home"){activeProjectId=null;home()}
+ }
+ fun pickProjectMedia(){
+  val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+   .putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("image/*","video/*"))
+  startActivityForResult(intent,1)
+ }
+ fun addImportedAudioToProject(id:String,file:File){
+  val p=projectRepo.load(id)?:return
+  val media=File(File(File(filesDir,"projects"),id),"media").apply{mkdirs()}
+  val ext=file.extension.ifBlank{"m4a"}
+  val dest=File(media,"voice_"+System.currentTimeMillis()+"."+ext)
+  runCatching{
+   file.copyTo(dest,true)
+   val layers=p.layers.filterNot{it.kind==LayerKind.AUDIO}+
+    EditorLayer("audio_"+System.currentTimeMillis(),LayerKind.AUDIO,dest.absolutePath)
+   projectRepo.updateLayers(id,layers);openProject(id)
+  }.onFailure{msg(it.message?:"Audio import failed")}
+ }
+ fun exportProject(id:String,canvasView:ProjectCanvasView){
+  val p=projectRepo.load(id)?:return
+  val audioLayer=p.layers.lastOrNull{it.kind==LayerKind.AUDIO}
+  val imageLayers=p.layers.filter{it.visible&&it.kind!=LayerKind.AUDIO}
+  if(imageLayers.isEmpty()){msg("Add an image, video frame or text layer first");return}
+  val bitmap=runCatching{canvasView.renderToBitmap(512)}.getOrElse{msg(it.message?:"Could not render project");return}
+  work({
+   val output=File(cacheDir,"project_"+id+".webp")
+   try{
+    var quality=90
+    do{
+     output.outputStream().use{bitmap.compress(Bitmap.CompressFormat.WEBP,quality,it)}
+     quality-=10
+    }while(output.length()>StickerRules.MAX_STATIC_WEBP_BYTES&&quality>=10)
+    require(output.length()<=StickerRules.MAX_STATIC_WEBP_BYTES){"Project image is larger than WhatsApp's sticker limit"}
+   }finally{bitmap.recycle()}
+   if(audioLayer!=null){
+    val source=File(audioLayer.source)
+    require(source.isFile){"Project audio file is missing"}
+    val metadata=MediaMetadataRetriever()
+    val duration=try{
+     metadata.setDataSource(source.path)
+     metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?:0L
+    }finally{metadata.release()}
+    require(duration in 100L..StickerRules.MAX_SOUND_DURATION_MS){"Project audio must be 0.1 to 10 seconds"}
+    audio(source,output.sound(),0,duration.toInt(),0,1f)
+   }else output.sound().delete()
+   output
+  }){file->saveTo(file,"a")}
  }
  fun addImportedLayerToProject(id:String,file:File,video:Boolean){
   val p=projectRepo.load(id)?:return
@@ -265,7 +304,7 @@ class Studio:Activity(){
     }
    }
    f
-  }){f->if(code==1){src=f;snd=if(video)f else null;if(activeProjectId!=null)addImportedLayerToProject(activeProjectId!!,f,video) else edit()}else{snd=f;msg("Sound attached")}}
+  }){f->if(code==1){src=f;snd=if(video)f else null;if(activeProjectId!=null)addImportedLayerToProject(activeProjectId!!,f,video) else edit()}else{if(activeProjectId!=null)addImportedAudioToProject(activeProjectId!!,f) else {snd=f;msg("Sound attached")}}}
  }
  fun pickBatch(){
   val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
