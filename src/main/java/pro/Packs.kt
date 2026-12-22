@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.res.AssetFileDescriptor
 import android.database.MatrixCursor
 import android.media.MediaMetadataRetriever
+import android.media.MediaExtractor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import java.io.File
@@ -23,6 +24,18 @@ class Packs : ContentProvider() {
         val duration = if (file.extension.equals("opus", true)) {
             StickerAssetInspector.opusDurationMs(file)
         } else {
+            val extractor = MediaExtractor()
+            val hasAacTrack = try {
+                extractor.setDataSource(file.path)
+                (0 until extractor.trackCount).any { index ->
+                    extractor.getTrackFormat(index).getString("mime") == "audio/mp4a-latm"
+                }
+            } catch (_: Exception) {
+                false
+            } finally {
+                extractor.release()
+            }
+            if (!hasAacTrack) return false
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(file.path)

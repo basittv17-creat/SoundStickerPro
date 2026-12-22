@@ -11,6 +11,15 @@ object StickerAssetInspector {
  private fun u24(b:ByteArray,p:Int)=u8(b,p) or (u8(b,p+1) shl 8) or (u8(b,p+2) shl 16)
  private fun u32(b:ByteArray,p:Int)=u8(b,p).toLong() or (u8(b,p+1).toLong() shl 8) or (u8(b,p+2).toLong() shl 16) or (u8(b,p+3).toLong() shl 24)
  private fun ascii(b:ByteArray,p:Int,n:Int)=String(b,p,n,StandardCharsets.ISO_8859_1)
+ private fun oggPageCrc(bytes:ByteArray,offset:Int,length:Int):Long {
+  var crc=0
+  for(index in 0 until length){
+   val value=if(index in 22..25)0 else u8(bytes,offset+index)
+   crc=crc xor (value shl 24)
+   repeat(8){crc=if((crc and Int.MIN_VALUE)!=0)(crc shl 1) xor 0x04c11db7 else crc shl 1}
+  }
+  return crc.toLong() and 0xffffffffL
+ }
  private fun contains(b:ByteArray,s:String):Boolean { val n=s.toByteArray(StandardCharsets.US_ASCII);if(n.size>b.size)return false;for(i in 0..(b.size-n.size))if(b.copyOfRange(i,i+n.size).contentEquals(n))return true;return false }
  fun inspectWebp(file:File):WebpInspection?=runCatching {
   require(file.isFile&&file.length() in 12L..MAX_WEBP_BYTES)
@@ -34,9 +43,45 @@ object StickerAssetInspector {
  }.getOrNull()
  fun isValidStickerFile(file:File,animated:Boolean):Boolean {val cap=if(animated)StickerRules.MAX_ANIMATED_WEBP_BYTES else StickerRules.MAX_STATIC_WEBP_BYTES;if(!file.isFile||file.length() !in 1L..cap)return false;val i=inspectWebp(file)?:return false;return i.width==StickerRules.STICKER_CANVAS_SIZE&&i.height==StickerRules.STICKER_CANVAS_SIZE&&i.animated==animated}
  fun opusDurationMs(file:File):Long?=runCatching {
-  require(file.isFile&&file.length() in 47L..StickerRules.MAX_SOUND_BYTES);val b=file.readBytes();var p=0;var pre=-1;var granule=-1L;var seq=0L;var serial:Long?=null
-  while(p<b.size){require(p+27<=b.size&&ascii(b,p,4)=="OggS"&&u8(b,p+4)==0);val sid=u32(b,p+14);require(serial==null||serial==sid);serial=sid;require(u32(b,p+18)==seq++);val g=(0..7).fold(0L){v,i->v or (u8(b,p+6+i).toLong() shl (8*i))};val n=u8(b,p+26);val table=p+27;require(table+n<=b.size);var body=0;repeat(n){body+=u8(b,table+it)};val start=table+n;require(start+body<=b.size);if(pre<0){require(n>0&&u8(b,table)==19&&body>=19&&b.copyOfRange(start,start+8).contentEquals(opusHead));require(u8(b,start+8) in 1..15&&u8(b,start+9) in 1..2);pre=u16(b,start+10)};if(g>=0)granule=g;p=start+body}
-  require(p==b.size&&pre>=0&&granule>pre);(granule-pre)/48L
+  require(file.isFile&&file.length() in 47L..StickerRules.MAX_SOUND_BYTES)
+  val b=file.readBytes()
+  var p=0
+  var pre=-1
+  var granule=-1L
+  var seq=0L
+  var serial:Long?=null
+  var firstPage=true
+  var eosSeen=false
+  while(p<b.size){
+   require(!eosSeen&&p+27<=b.size&&ascii(b,p,4)=="OggS"&&u8(b,p+4)==0)
+   val flags=u8(b,p+5)
+   if(firstPage)require((flags and 2)!=0) else require((flags and 2)==0)
+   val sid=u32(b,p+14)
+   require(serial==null||serial==sid)
+   serial=sid
+   require(u32(b,p+18)==seq++)
+   val g=(0..7).fold(0L){v,i->v or (u8(b,p+6+i).toLong() shl (8*i))}
+   val n=u8(b,p+26)
+   val table=p+27
+   require(table+n<=b.size)
+   var body=0
+   repeat(n){body+=u8(b,table+it)}
+   val start=table+n
+   require(start+body<=b.size)
+   val pageLength=start+body-p
+   require(u32(b,p+22)==oggPageCrc(b,p,pageLength)){"Ogg page CRC mismatch"}
+   if(pre<0){
+    require(firstPage&&n>0&&u8(b,table)==19&&body>=19&&b.copyOfRange(start,start+8).contentEquals(opusHead))
+    require(u8(b,start+8) in 1..15&&u8(b,start+9) in 1..2)
+    pre=u16(b,start+10)
+   }
+   if(g>=0){require(granule<0L||g>=granule){"Ogg granule position moved backwards"};granule=g}
+   eosSeen=(flags and 4)!=0
+   firstPage=false
+   p=start+body
+  }
+  require(p==b.size&&eosSeen&&pre>=0&&granule>pre)
+  (granule-pre)/48L
  }.getOrNull()
  /** Checks MP4 atom boundaries, AAC sample entry, and absence of WhatsApp-incompatible edit lists. */
  fun isM4aContainer(file:File):Boolean=runCatching {

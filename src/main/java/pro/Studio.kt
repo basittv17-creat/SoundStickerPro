@@ -314,7 +314,7 @@ class Studio:Activity(){
  }
   fun editProjectText(id:String,layer:EditorLayer){
   val fields=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),0)}
-  val text=EditText(this).apply{setText(layer.text);hint=t("Text or emoji","متن یا ایموجی","टेक्स्ट या इमोजी");minLines=2;maxLines=5}
+  val textInput=EditText(this).apply{setText(layer.text);hint=t("Text or emoji","متن یا ایموجی","टेक्स्ट या इमोजी");minLines=2;maxLines=5}
   val size=EditText(this).apply{hint=t("Text size (%)","متن کا سائز (%)","टेक्स्ट आकार (%)");inputType=8194 or 4096;setText((layer.textSize*100f).toString())}
   val outline=EditText(this).apply{hint=t("Outline width (0–12)","آؤٹ لائن کی موٹائی (0–12)","आउटलाइन मोटाई (0–12)");inputType=8194 or 4096;setText(layer.strokeWidth.toString())}
   val colors=listOf(t("White","سفید","सफेद"),t("Black","سیاہ","काला"),t("Yellow","پیلا","पीला"),t("Red","سرخ","लाल"),t("Blue","نیلا","नीला"),t("Green","سبز","हरा"))
@@ -323,13 +323,12 @@ class Studio:Activity(){
   val color=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,colors);setSelection(selectedColor(layer.textColor))}
   val alignments=listOf(t("Left","بائیں","बायाँ"),t("Center","درمیان","बीच"),t("Right","دائیں","दायाँ"))
   val alignment=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,alignments);setSelection(listOf("LEFT","CENTER","RIGHT").indexOf(layer.textAlignment).coerceAtLeast(0))}
-  val fonts=listOf("Sans-serif","Serif","Monospace")
   val fontValues=listOf("sans-serif","serif","monospace")
   val font=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,fonts);setSelection(fontValues.indexOf(layer.fontFamily).coerceAtLeast(0))}
   val bold=CheckBox(this).apply{text=t("Bold","موٹا","बोल्ड");isChecked=layer.bold}
   val italic=CheckBox(this).apply{text=t("Italic","ترچھا","इटैलिक");isChecked=layer.italic}
   val shadow=CheckBox(this).apply{text=t("Shadow","سایہ","छाया");isChecked=layer.shadow}
-  listOf(text,size,outline,color,alignment,font,bold,italic,shadow).forEach{fields.addView(it)}
+  listOf(textInput,size,outline,color,alignment,font,bold,italic,shadow).forEach{fields.addView(it)}
   AlertDialog.Builder(this).setTitle(t("Text style","متن کا انداز","टेक्स्ट शैली")).setView(fields)
    .setNegativeButton(t("Cancel","منسوخ","रद्द करें"),null)
    .setPositiveButton(t("Save","محفوظ کریں","सेव करें")){_,_->
@@ -341,7 +340,7 @@ class Studio:Activity(){
      val now=projectRepo.load(id)?:error("Project not found")
      projectRepo.updateLayers(id,now.layers.map{current->
       if(current.id==layer.id)current.copy(
-       text=text.text.toString().take(500),
+       text=textInput.text.toString().take(500),
        textSize=textSize/100f,
        textColor=colorValues[color.selectedItemPosition],
        strokeWidth=stroke,
