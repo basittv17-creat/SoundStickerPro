@@ -537,6 +537,14 @@ class Studio:Activity(){
    File(d,"title").writeText(title);pack(d)
   }
   val list=dirs().filter{it.name.startsWith(kind)&&it.items().size<30}
+  val requested=pendingPackId
+  if(requested!=null){
+   pendingPackId=null
+   val target=list.firstOrNull{it.name==requested}
+   if(target==null){msg("This sticker type does not match the selected pack, or the pack is full");return}
+   save(target,File(target,"title").readText())
+   return
+  }
   dialog("Save to",list.map{File(it,"title").readText()}+"New pack"){i->
    if(i==list.size){if(dirs().size>=10)msg("10 pack limit")else name{save(File(filesDir,kind+System.currentTimeMillis()),it)}}
    else save(list[i],File(list[i],"title").readText())
