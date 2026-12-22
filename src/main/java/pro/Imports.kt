@@ -130,7 +130,7 @@ fun Studio.record() {
         requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),7)
         return
     }
-    if (recorder != null) return
+    if (recorder != null || projectId == null) return
     stopAudio()
     val file = File.createTempFile("voice",".m4a",cacheDir)
     recording = file
@@ -140,10 +140,15 @@ fun Studio.record() {
         r.setAudioSource(MediaRecorder.AudioSource.MIC)
         r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
         r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+        r.setAudioChannels(1)
+        r.setAudioEncodingBitRate(64000)
+        r.setAudioSamplingRate(44100)
         r.setOutputFile(file.path)
         r.setMaxDuration(StickerRules.MAX_CLIP_MS)
+        r.setMaxFileSize(StickerRules.MAX_AUDIO_BYTES)
         r.setOnInfoListener { source,what,_ ->
-            if (recorder === source && what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED)
+            if (recorder === source && (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED ||
+                what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED))
                 endRecording(true)
         }
         r.setOnErrorListener { source,_,_ ->
@@ -166,12 +171,13 @@ fun Studio.endRecording(save: Boolean) {
     recorder = null
     recordDialog?.dismiss()
     recordDialog = null
-    val file = recording ?: return r.release()
+    val file = recording
     recording = null
     val ok = runCatching { r.stop() }.isSuccess
     runCatching { r.release() }
+    if (file == null) return
     val id = projectId
-    if (!save || !ok || id == null || file.length() < 512) {
+    if (!save || !ok || id == null || file.length() !in 512L..StickerRules.MAX_AUDIO_BYTES) {
         file.delete()
         if (save) msg(S.bad_audio)
         return
