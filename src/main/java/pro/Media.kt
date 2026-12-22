@@ -98,10 +98,12 @@ fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
  dest.parentFile?.mkdirs()
  if(dest.exists())check(dest.delete()){"Could not replace previous sound output"}
  val mux=MediaMuxer(dest.path,MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG)
+ var muxStarted=false
+ var muxStopped=false
  try{
   enc.configure(MediaFormat.createAudioFormat("audio/opus",48000,1).apply{setInteger("bitrate",32000)},null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
   enc.start()
-  var track=-1;var at=0;var done=false;var muxStarted=false;var muxStopped=false
+  var track=-1;var at=0;var done=false
   val step=hz/48000.0*when(effect){2->0.8;3->1.3;else->1.0}
   val total=min(475200,(pcm.size/step).toInt())
   while(true){
