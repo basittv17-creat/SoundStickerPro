@@ -21,7 +21,7 @@ fun Studio.home() {
     label(s(S.packs),21f)
     PackStore.list(filesDir).forEach { d ->
         val type = s(if (d.name.startsWith("v")) S.animated_pack else S.static_pack)
-        button("${d.title()} · $type · ${d.items().size}/${StickerRules.MAX_STICKERS_PER_PACK}") { pack(d) }
+        button("${d.displayTitle()} · $type · ${d.items().size}/${StickerRules.MAX_STICKERS_PER_PACK}") { pack(d) }
     }
 }
 

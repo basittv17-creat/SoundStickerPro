@@ -162,4 +162,9 @@
     <string name="trim_limit">Select up to 10 seconds within the clip. Delay also counts.</string>
     <string name="wa_return">WhatsApp returned. Check the sticker tray to confirm the pack and sound.</string>
     <string name="replay">Replay</string>
+    <string name="repair">Recreate tray icon</string>
+    <string name="remove_voice">Remove sound</string>
+    <string name="remove_voice_confirm">Remove the attached sound from this sticker?</string>
+    <string name="damaged_pack">Pack needs repair</string>
+    <string name="remove_sound_hint">The sound is damaged. Remove it to keep the image.</string>
 </resources>

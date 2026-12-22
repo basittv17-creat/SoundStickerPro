@@ -78,7 +78,7 @@ private fun Studio.saveTo(p: EditorProject, out: Rendered, replace: Boolean) {
                 if (replace) require(file.isFile) else require(!file.exists())
                 val meta = if (replace) StickerMetadataStore.checked(file) else p.metadata
                 file.writeBytes(out.image)
-                file.voice()?.let { check(it.delete()) }
+                file.removeSounds()
                 out.sound?.let { file.sound().writeBytes(it) }
                 StickerMetadataStore.write(file,meta)
                 validateSticker(file,out.animated)
@@ -89,7 +89,7 @@ private fun Studio.saveTo(p: EditorProject, out: Rendered, replace: Boolean) {
     if (matching.any { it.name == p.pack }) { publish(p.pack); return }
     if (replace) { msg(S.pack_limit); return }
     if (p.pack.isNotBlank()) msg(S.pack_limit)
-    val names = matching.map { it.title() }.toMutableList()
+    val names = matching.map { it.displayTitle() }.toMutableList()
     if (packs.size < StickerRules.MAX_PACKS) names += s(S.new_pack)
     if (names.isEmpty()) { msg(S.pack_limit); return }
     choose(s(S.save_pack),names) {
@@ -102,7 +102,8 @@ fun Studio.pack(dir: File) {
     clear("pack")
     packId = dir.name
     val items = dir.items()
-    label(dir.title(),22f)
+    label(dir.displayTitle(),22f)
+    if (runCatching { dir.title() }.isFailure) label(s(S.damaged_pack))
     label(s(if (dir.name.startsWith("v")) S.animated_pack else S.static_pack)+" · "+items.size)
     if (!StickerRules.isValidPackSize(items.size)) label(s(S.minimum))
     else {
@@ -133,13 +134,18 @@ fun Studio.pack(dir: File) {
     if (items.size < StickerRules.MAX_STICKERS_PER_PACK) button(S.add_another) {
         if (dir.name.startsWith("v")) pick(1,"video/*","image/webp") else pick(1,"image/*")
     }
-    button(S.rename) { name(dir.title(),S.pack_name) { title ->
+    if (items.isNotEmpty()) button(S.repair) {
+        work({ PackStore.edit(filesDir,dir.name) { it.refreshTray() } }) { pack(it) }
+    }
+    button(S.rename) { name(dir.displayTitle(),S.pack_name) { title ->
         work({ PackStore.edit(filesDir,dir.name,title) {} }) { pack(it) }
     } }
     button(S.home) { home() }
     items.forEachIndexed { index,file ->
         val meta = StickerMetadataStore.read(file)
-        val voice = file.voice()
+        val voice = runCatching { file.voice() }.getOrNull()
+        val attached = file.sound().exists() || file.aac().exists()
+        if (attached && voice == null) label(s(S.remove_sound_hint))
         val iv = ImageView(this)
         body.addView(iv,-1,dp(150))
         thumbnail(iv,meta.accessibilityText) { image(file,224,true) }
@@ -161,7 +167,8 @@ fun Studio.pack(dir: File) {
                         }
                     }
                     2 -> work({
-                        importProject(null,dir.title(),dir.name,file.name,meta,voice=voice) {
+                        if (attached && voice == null) throw InvalidSound()
+                        importProject(null,dir.displayTitle(),dir.name,file.name,meta,voice=voice) {
                             StorageGuard.copyFile(file,it,StickerRules.MAX_ANIMATED_WEBP_BYTES)
                         }
                     }) { openProject(it.id) }
@@ -169,7 +176,7 @@ fun Studio.pack(dir: File) {
                     else -> confirm {
                         work({ PackStore.edit(filesDir,dir.name) { stage ->
                             val item = stage.child(file.name)
-                            item.voice()?.let { check(it.delete()) }
+                            item.removeSounds()
                             StickerMetadataStore.delete(item)
                             check(item.delete())
                             stage.refreshTray()
@@ -178,12 +185,17 @@ fun Studio.pack(dir: File) {
                 }
             }
         }
+        if (attached) button(S.remove_voice) {
+            confirm(S.remove_voice_confirm,S.remove_voice) {
+                work({ PackStore.edit(filesDir,dir.name) { it.child(file.name).removeSounds() } }) { pack(it) }
+            }
+        }
         if (voice != null) {
             button(S.play) { work({ validateSound(voice); voice.readBytes() }) { play(it) } }
             button(S.stop) { stopAudio() }
         }
     }
-    button(s(S.delete)+" · "+dir.title()) { confirm { work({ PackStore.delete(dir) }) { home() } } }
+    button(s(S.delete)+" · "+dir.displayTitle()) { confirm { work({ PackStore.delete(dir) }) { home() } } }
 }
 
 private fun Studio.gallery(sticker: File, share: Boolean) {

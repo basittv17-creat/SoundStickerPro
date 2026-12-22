@@ -23,6 +23,13 @@ fun File.voice(): File? = listOf(sound(),aac()).filter { it.isFile }.let {
     it.firstOrNull()
 }
 
+fun File.removeSounds() {
+    require(StickerRules.isValidStickerFileName(name))
+    for (asset in listOf(sound(),aac())) if (asset.exists()) check(asset.delete())
+}
+
+fun File.displayTitle() = runCatching { title() }.getOrDefault(name)
+
 fun File.title(): String {
     val title = child("title")
     require(title.length() in 1..512)
@@ -66,6 +73,11 @@ fun validatePack(dir: File) {
     dir.title()
     val items = dir.items()
     require(StickerRules.isValidPackSize(items.size))
+    validateTray(dir)
+    items.forEach { checkpoint(); validateSticker(it,dir.name.startsWith("v")) }
+}
+
+private fun validateTray(dir: File) {
     val tray = dir.child("tray.png")
     require(tray.length() in 1..StickerRules.MAX_TRAY_BYTES)
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -73,7 +85,6 @@ fun validatePack(dir: File) {
     require(bounds.outMimeType == "image/png" && bounds.outWidth == StickerRules.TRAY_SIDE &&
         bounds.outHeight == StickerRules.TRAY_SIDE)
     image(tray).recycle()
-    items.forEach { checkpoint(); validateSticker(it,dir.name.startsWith("v")) }
 }
 
 class Packs : ContentProvider() {
@@ -98,19 +109,36 @@ class Packs : ContentProvider() {
         return parts
     }
 
+    // Check complete pack membership before advertising any of its assets.
+    // Cache only successful validation. Edits always change the version.
+    private val verified = mutableMapOf<String,String>()
+
     private fun available(id: String?) = PackStore.list(context!!.filesDir).filter { dir ->
         (id == null || id == dir.name) && runCatching {
-            dir.title()
-            dir.version()
-            val tray = dir.child("tray.png")
             val items = dir.items()
-            val animated = dir.name.startsWith("v")
-            tray.isFile && tray.length() in 1..StickerRules.MAX_TRAY_BYTES &&
-                StickerRules.isValidPackSize(items.size) && items.all {
-                    StickerRules.isValidStickerFileName(it.name) &&
-                        it.length() in 1..(if (animated) StickerRules.MAX_ANIMATED_WEBP_BYTES
-                            else StickerRules.MAX_STATIC_WEBP_BYTES)
+            require(StickerRules.isValidPackSize(items.size))
+            val fingerprint = buildString {
+                append(dir.version())
+                for (entry in checkNotNull(dir.listFiles()).sortedBy { it.name }) {
+                    require(entry.canonicalFile == File(dir.canonicalFile,entry.name))
+                    append('|').append(entry.name).append('/').append(entry.length())
+                        .append('/').append(entry.lastModified())
                 }
+            }
+            if (verified[dir.name] != fingerprint) {
+                dir.title()
+                validateTray(dir)
+                items.forEach { item ->
+                    require(StickerRules.isValidStickerFileName(item.name))
+                    require(item.length() in 1..StickerRules.MAX_ANIMATED_WEBP_BYTES)
+                    Webp.validate(item.readBytes(),dir.name.startsWith("v"))
+                    StickerMetadataStore.checked(item)
+                    item.voice()?.let(::validateSound)
+                }
+                if (verified.size >= StickerRules.MAX_PACKS) verified.clear()
+                verified[dir.name] = fingerprint
+            }
+            true
         }.getOrDefault(false)
     }
 
@@ -136,7 +164,6 @@ class Packs : ContentProvider() {
                 packs.singleOrNull()?.items()?.forEach { file ->
                     val metadata = StickerMetadataStore.checked(file)
                     val voice = file.voice()
-                    voice?.let(::validateSound)
                     addRow(arrayOf(file.name,metadata.tags().joinToString(","),metadata.accessibilityText,
                         voice?.name.orEmpty()))
                 }

@@ -78,7 +78,7 @@ object PackStore {
         }
         return root.listFiles().orEmpty().filter {
             StickerRules.isValidPackIdentifier(it.name) && it.isDirectory &&
-                it.canonicalFile == File(root.canonicalFile, it.name) && it.child("title").isFile
+                it.canonicalFile == File(root.canonicalFile, it.name)
         }.sortedByDescending { it.name.drop(1) }
     }
 
@@ -101,9 +101,8 @@ object PackStore {
                     checkpoint()
                     require(entry.isFile && entry.canonicalFile == File(target.canonicalFile, entry.name))
                     require(entry.length() <= StickerRules.MAX_ANIMATED_WEBP_BYTES)
-                    // Legacy metadata may legitimately be empty; media must not be.
+                    // Preserve even a broken entry so the user can remove or repair it.
                     if (entry.length() == 0L) {
-                        require(entry.extension !in setOf("webp","opus","m4a","png"))
                         File(stage, entry.name).atomic { }
                     } else StorageGuard.copyFile(entry, File(stage, entry.name), StickerRules.MAX_ANIMATED_WEBP_BYTES)
                 }
@@ -116,8 +115,9 @@ object PackStore {
             change(stage)
             require(stage.items().size <= StickerRules.MAX_STICKERS_PER_PACK)
             val version = stage.child("version")
-            val last = if (version.isFile) version.readText().toLong() else target.child("title").lastModified()
-            require(last in 0 until Long.MAX_VALUE)
+            val last = if (version.isFile && version.length() in 1..20)
+                version.readText().toLongOrNull()?.takeIf { it in 0 until Long.MAX_VALUE } ?: 0L
+            else target.child("title").lastModified()
             version.writeText(maxOf(last + 1, System.currentTimeMillis()).toString())
             checkpoint()
             if (!creating) check(target.renameTo(old))

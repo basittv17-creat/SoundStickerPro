@@ -44,6 +44,23 @@ class EditingTest {
         assertEquals(copied,repo.load(p.id)!!.layers)
     }
 
+    @Test fun repairingConflictingVoiceFilesPreservesSticker() = sandbox { root ->
+        val dir = PackStore.edit(root,"a1","pack") {
+            it.child("1.webp").writeText("original")
+            it.child("1.opus").writeText("opus")
+            it.child("1.m4a").writeText("aac")
+            it.child("tray.png").writeBytes(byteArrayOf())
+        }
+        dir.child("version").writeText("broken")
+        assertTrue(dir.child("title").delete())
+        assertEquals("a1",PackStore.list(root).single().displayTitle())
+        PackStore.edit(root,"a1","recovered") { it.child("1.webp").removeSounds() }
+        assertEquals("recovered",dir.title())
+        assertTrue(dir.version().toLong() > 0)
+        assertNull(dir.child("1.webp").voice())
+        assertEquals("original",dir.child("1.webp").readText())
+    }
+
     @Test fun storageFailuresAndCancellationPreserveOriginal() = sandbox { root ->
         val file = File(root,"original").apply { writeText("ok") }
         assertThrows(StorageFull::class.java) { "payload".byteInputStream().copyLimited(file,20) { 1L } }
