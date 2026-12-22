@@ -96,6 +96,7 @@ class Studio:Activity(){
   button(t("Video to sticker","ویڈیو سے اسٹیکر","वीडियो से स्टिकर")){pick(1,"video/*")}
   button(t("Photo + voice","تصویر اور آواز","फ़ोटो और आवाज़")){pick(1,"image/*")}
   button(t("Import old sticker","پرانا اسٹیکر منتخب کریں","पुराना स्टिकर चुनें")){pick(1,"image/webp")}
+  button("Import multiple old stickers"){pickBatch()}
   button(t("My projects","میرے پروجیکٹس","मेरे प्रोजेक्ट")){projectGallery()}
   label(t("My packs","میرے پیک","मेरे पैक"),21f)
   dirs().forEach{d->button(File(d,"title").readText()+"  ·  "+d.items().size+"/30"){pack(d)}}
@@ -233,7 +234,9 @@ class Studio:Activity(){
  fun pick(code:Int,type:String)=startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_MIME_TYPES,if(code==2)arrayOf("audio/*","video/*") else arrayOf(type)),code)
  override fun onActivityResult(code:Int,result:Int,data:Intent?){
   super.onActivityResult(code,result,data)
-  if(result!=RESULT_OK||code !in 1..2)return
+  if(result!=RESULT_OK)return
+  if(code==3){importStickerBatch(data);return}
+  if(code !in 1..2)return
   val uri=data?.data?:return
   if(uri.scheme!="content" && uri.scheme!="file"){msg("Unsupported media source");return}
   val mime=contentResolver.getType(uri).orEmpty()
@@ -263,6 +266,45 @@ class Studio:Activity(){
    }
    f
   }){f->if(code==1){src=f;snd=if(video)f else null;if(activeProjectId!=null)addImportedLayerToProject(activeProjectId!!,f,video) else edit()}else{snd=f;msg("Sound attached")}}
+ }
+ fun pickBatch(){
+  val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
+  startActivityForResult(intent,3)
+ }
+ fun importStickerBatch(data:Intent?){
+  val uris=mutableListOf<Uri>()
+  data?.clipData?.let{clip->for(i in 0 until clip.itemCount)clip.getItemAt(i).uri?.let(uris::add)}
+  data?.data?.let{if(uris.isEmpty())uris.add(it)}
+  if(uris.size !in 3..30){msg("Select between 3 and 30 images");return}
+  name{title->
+   work({
+    val dir=File(filesDir,"a"+System.currentTimeMillis())
+    check(dir.mkdirs()){"Could not create sticker pack"}
+    try{
+     var tray:Bitmap?=null
+     uris.forEachIndexed{index,uri->
+      val bitmap=contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it)}?:error("Could not decode image "+(index+1))
+      try{
+       require(bitmap.width>0&&bitmap.height>0&&maxOf(bitmap.width,bitmap.height)<=1024){"Image dimensions are too large"}
+       val scaled=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888)
+       val canvas=Canvas(scaled);canvas.drawColor(Color.TRANSPARENT)
+       val factor=500f/maxOf(bitmap.width,bitmap.height)
+       val matrix=Matrix().apply{postScale(factor,factor);postTranslate((512-bitmap.width*factor)/2f,(512-bitmap.height*factor)/2f)}
+       canvas.drawBitmap(bitmap,matrix,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+       val output=File(dir,String.format(java.util.Locale.US,"%02d.webp",index+1))
+       var quality=90
+       do{output.outputStream().use{scaled.compress(Bitmap.CompressFormat.WEBP,quality,it)};quality-=10}while(output.length()>100000&&quality>=10)
+       require(output.length()<=100000){"Image "+(index+1)+" cannot be compressed under 100 KB"}
+       if(index==0)tray=Bitmap.createScaledBitmap(scaled,96,96,true)
+       scaled.recycle()
+      }finally{bitmap.recycle()}
+     }
+     File(dir,"title").writeText(title)
+     File(dir,"tray.png").outputStream().use{tray!!.compress(Bitmap.CompressFormat.PNG,100,it)}
+     dir
+    }catch(e:Throwable){dir.deleteRecursively();throw e}
+   }){dir->pack(dir)}
+  }
  }
  fun <T> work(task:()->T,finish:(T)->Unit){
   busy=true;msg("Processing…")
