@@ -20,7 +20,7 @@ class UiTextTest {
     }
 
     @Test fun translatesEditorMessagesAndDynamicLayerLabels() {
-        assertEquals("پہلے میڈیا منتخب کریں", UiText.translate("Choose media first", "ur"))
+        assertEquals("پہلے تصویر یا ویڈیو منتخب کریں", UiText.translate("Choose media first", "ur"))
         assertEquals("पहले मीडिया चुनें", UiText.translate("Choose media first", "hi"))
         assertEquals("لیئرز · My project", UiText.translate("Layers · My project", "ur"))
         assertEquals("2. تصویر · Cat", UiText.translate("2. IMAGE · Cat", "ur"))
