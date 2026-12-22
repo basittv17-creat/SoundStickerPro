@@ -57,7 +57,7 @@ class Studio:Activity(){
   root.setOnApplyWindowInsetsListener{v,i->v.setPadding(dp(20),i.systemWindowInsetTop,dp(20),i.systemWindowInsetBottom);i}
   val bar=LinearLayout(this);root.addView(bar)
   bar.addView(TextView(this).apply{text="SoundSticker Pro";textSize=23f;setTextColor(0xff42219c.toInt());setTypeface(null,Typeface.BOLD)},LinearLayout.LayoutParams(0,-2,1f))
-  bar.addView(Button(this).apply{text="⋮";textSize=24f;contentDescription="Menu";setOnClickListener{if(!busy)menu()}})
+  bar.addView(Button(this).apply{text="⋮";textSize=24f;contentDescription=t("Menu","مینو","मेन्यू");setOnClickListener{if(!busy)menu()}})
   body=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(0,0,0,dp(30))}
   root.addView(ScrollView(this).apply{addView(body)})
   setContentView(root)
@@ -79,7 +79,7 @@ class Studio:Activity(){
   AlertDialog.Builder(this).setTitle(ui("Welcome to SoundSticker Pro"))
    .setMessage(ui("Would you like a quick guided tour of sticker editing, sound, projects and WhatsApp packs?"))
    .setPositiveButton(ui("Learn now")){_,_->showTutorial(true)}
-   .setNegativeButton("Skip"){_,_->prefs.edit().putBoolean("onboarding_complete",true).apply()}
+   .setNegativeButton(ui("Skip")){_,_->prefs.edit().putBoolean("onboarding_complete",true).apply()}
    .show()
  }
  fun showTutorial(firstRun:Boolean,step:Int=0){
@@ -93,13 +93,13 @@ class Studio:Activity(){
   )
   val index=step.coerceIn(0,pages.lastIndex)
   val builder=AlertDialog.Builder(this).setTitle(ui("How to use SoundSticker Pro"))
-   .setMessage(pages[index])
-   .setPositiveButton(if(index==pages.lastIndex)"Finish" else "Next"){_,_->
+   .setMessage(ui(pages[index]))
+   .setPositiveButton(ui(if(index==pages.lastIndex)"Finish" else "Next")){_,_->
     if(index==pages.lastIndex)prefs.edit().putBoolean("onboarding_complete",true).apply()
     else showTutorial(firstRun,index+1)
    }
-  if(index>0)builder.setNeutralButton("Back"){_,_->showTutorial(firstRun,index-1)}
-  builder.setNegativeButton(if(firstRun)"Skip" else "Close"){_,_->
+  if(index>0)builder.setNeutralButton(ui("Back")){_,_->showTutorial(firstRun,index-1)}
+  builder.setNegativeButton(ui(if(firstRun)"Skip" else "Close")){_,_->
    if(firstRun)prefs.edit().putBoolean("onboarding_complete",true).apply()
   }
   builder.show()
@@ -397,8 +397,8 @@ class Studio:Activity(){
    button(t("Set position","پوزیشن مقرر کریں","स्थिति सेट करें")){
     if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button}
     val fields=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),0)}
-    val x=EditText(this).apply{hint="X (%)";inputType=8194 or 4096;setText((layer.x*100).toString())}
-    val y=EditText(this).apply{hint="Y (%)";inputType=8194 or 4096;setText((layer.y*100).toString())}
+    val x=EditText(this).apply{hint=t("X (%)","افقی جگہ (%)","क्षैतिज स्थान (%)");inputType=8194 or 4096;setText((layer.x*100).toString())}
+    val y=EditText(this).apply{hint=t("Y (%)","عمودی جگہ (%)","ऊर्ध्वाधर स्थान (%)");inputType=8194 or 4096;setText((layer.y*100).toString())}
     fields.addView(x);fields.addView(y)
     AlertDialog.Builder(this).setTitle(t("Layer position (%)","لیئر کی پوزیشن (%)","लेयर की स्थिति (%)")).setView(fields)
      .setNegativeButton(t("Cancel","منسوخ","रद्द करें"),null)
@@ -486,8 +486,8 @@ class Studio:Activity(){
  fun editStickerMetadata(dir:File,sticker:File){
   val current=StickerMetadataStore.read(sticker)
   val fields=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),0)}
-  val emoji=EditText(this).apply{hint="Emoji (for example 😊🔥)";setText(current.emoji);maxLines=1}
-  val description=EditText(this).apply{hint="Accessibility description";setText(current.accessibilityText);maxLines=2}
+  val emoji=EditText(this).apply{hint=t("Emoji (for example 😊🔥)","ایموجی (مثلاً 😊🔥)","इमोजी (उदाहरण 😊🔥)");setText(current.emoji);maxLines=1}
+  val description=EditText(this).apply{hint=t("Accessibility description","رسائی کی وضاحت","सुलभता विवरण");setText(current.accessibilityText);maxLines=2}
   fields.addView(emoji);fields.addView(description)
   AlertDialog.Builder(this).setTitle(ui("Sticker details")).setView(fields)
    .setNegativeButton(ui("Cancel"),null)
@@ -531,7 +531,7 @@ class Studio:Activity(){
  fun confirm(f:()->Unit){AlertDialog.Builder(this).setMessage(ui("Delete permanently?")).setNegativeButton(ui("Cancel"),null).setPositiveButton(ui("Delete")){_,_->f()}.show()}
  fun name(f:(String)->Unit){
   val input=EditText(this)
-  AlertDialog.Builder(this).setTitle(ui("Pack name")).setView(input).setPositiveButton(ui("Save")){_,_->input.text.toString().trim().take(100).ifBlank{"My stickers"}.let(f)}.show()
+  AlertDialog.Builder(this).setTitle(ui("Pack name")).setView(input).setPositiveButton(ui("Save")){_,_->input.text.toString().trim().take(100).ifBlank{t("My stickers","میرے اسٹیکرز","मेरे स्टिकर")}.let(f)}.show()
  }
  fun show(iv:ImageView,f:File){
   val drawable=ImageDecoder.decodeDrawable(ImageDecoder.createSource(f))
@@ -717,7 +717,7 @@ class Studio:Activity(){
   val x=slider("Horizontal",200,100)
   val y=slider("Vertical",200,100)
   val rotation=slider("Rotation",360,0)
-  val caption=EditText(this).apply{hint="Caption or emoji";body.addView(this)}
+  val caption=EditText(this).apply{hint=t("Caption or emoji","کیپشن یا ایموجی","कैप्शन या इमोजी");body.addView(this)}
   if(animated)label(t("Visual edits are applied to every animation frame.","تصویری تبدیلیاں اینیمیشن کے ہر فریم پر لاگو ہوں گی۔","विज़ुअल बदलाव एनिमेशन के हर फ़्रेम पर लागू होंगे।"))
   val offset=slider("Audio start (ms)",120000,0)
   val gain=slider("Volume %",200,100)

@@ -81,3 +81,5 @@ Imported animated WebP stickers can now be parsed frame-by-frame, composited usi
 Frame-by-frame exports preserve the source animation's complete frame count and per-frame display durations. Encoding retries lower WebP quality levels if the result exceeds the sticker byte limit; it does not silently drop source frames to meet the limit.
 
 The source-level animated WebP parser tests cover frame geometry, timing, blend/disposal flags and the per-frame alpha header. Device-specific BitmapFactory decoding and WhatsApp import remain release checks and are not represented as passed by unit tests.
+
+The app's menu accessibility label, onboarding navigation controls, tutorial text rendering, project position fields, sticker metadata prompts, caption field and empty pack-name fallback now use the selected Urdu/Hindi language as well as English. The central UiText dictionary remains a transitional coverage layer; remaining strings and RTL layout still require a full screen-by-screen localization audit.

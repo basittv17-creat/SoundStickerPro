@@ -7,6 +7,10 @@ class UiTextTest {
     @Test fun translatesCoreControlsToPakistaniUrduAndHindi() {
         assertEquals("رازداری کی پالیسی", UiText.translate("Privacy policy", "ur"))
         assertEquals("गोपनीयता नीति", UiText.translate("Privacy policy", "hi"))
+        assertEquals("اگلا", UiText.translate("Next", "ur"))
+        assertEquals("अगला", UiText.translate("Next", "hi"))
+        assertEquals("مینو", UiText.translate("Menu", "ur"))
+        assertEquals("मेन्यू", UiText.translate("Menu", "hi"))
         assertEquals("تبدیلیاں خودکار طور پر محفوظ ہو جاتی ہیں", UiText.translate("Changes are saved automatically", "ur"))
         assertEquals("सभी बदलाव अपने आप सेव होते हैं", UiText.translate("Changes are saved automatically", "hi"))
     }
