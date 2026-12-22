@@ -12,7 +12,7 @@ Voice recording is started only after you choose the recording feature and grant
 
 ## Local storage
 
-Sticker projects, exported stickers, pack metadata and temporary media are stored in the app's private storage. They remain on the device until you delete them, clear the app's data or uninstall the app. The app may create temporary files during conversion and removes temporary files when they are no longer needed.
+Sticker projects, exported stickers, pack metadata and temporary media are stored in the app's private storage. They remain on the device until you delete them, clear the app's data or uninstall the app. The app may create temporary files during conversion and removes temporary files when they are no longer needed. If you choose Save to gallery or Share sticker, the selected WebP image is copied to Pictures/SoundSticker Pro through Android's MediaStore. Sharing is initiated only after your tap, and the receiving app handles the shared copy under its own policies.
 
 ## Network access
 
