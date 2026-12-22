@@ -80,6 +80,8 @@ fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
  }finally{x.release()}
  require(pcm.isNotEmpty()){"Empty sound selection"}
  val enc=MediaCodec.createEncoderByType("audio/opus")
+ dest.parentFile?.mkdirs()
+ if(dest.exists())check(dest.delete()){"Could not replace previous sound output"}
  val mux=MediaMuxer(dest.path,MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG)
  try{
   enc.configure(MediaFormat.createAudioFormat("audio/opus",48000,1).apply{setInteger("bitrate",32000)},null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
