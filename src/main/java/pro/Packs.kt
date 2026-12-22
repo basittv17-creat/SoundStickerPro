@@ -153,7 +153,16 @@ class Packs : ContentProvider() {
         val file = dir.child(parts[2])
         if (!file.isFile || (file.name != "tray.png" && dir.items().none { it == file || it.voice() == file }))
             throw FileNotFoundException()
-        AssetFileDescriptor(ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY),0,file.length())
+        // Validate the requested asset again under the same lock as pack replacement.
+        when (file.extension.lowercase()) {
+            "opus", "m4a" -> validateSound(file)
+            "webp" -> require(file.length() in 1..(if (dir.name.startsWith("v"))
+                StickerRules.MAX_ANIMATED_WEBP_BYTES else StickerRules.MAX_STATIC_WEBP_BYTES))
+            "png" -> require(file.name == "tray.png" && file.length() in 1..StickerRules.MAX_TRAY_BYTES)
+            else -> throw FileNotFoundException()
+        }
+        val descriptor = ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY)
+        AssetFileDescriptor(descriptor,0,file.length())
     }
 
     override fun getType(uri: Uri): String {
