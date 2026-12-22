@@ -186,6 +186,7 @@ fun Studio.pack(dir: File) {
 
 private fun Studio.gallery(sticker: File, share: Boolean) {
     work({
+        require(sticker.isFile && sticker.length() in 1..StickerRules.MAX_ANIMATED_WEBP_BYTES)
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME,sticker.name)
             put(MediaStore.MediaColumns.MIME_TYPE,"image/webp")
