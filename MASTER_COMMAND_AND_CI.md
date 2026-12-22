@@ -182,3 +182,19 @@ Do not report “100% complete” merely because code compiles. Completion requi
 10. Do not build APK/AAB in this task. Release packaging is permitted only after the release gate above is satisfied.
 
 **Final response format:** concise completion summary; exact commit SHA; files changed; tests and CI result; features still blocked by device/third-party verification; explicit statement whether an APK/AAB was or was not built. Never invent results.
+
+
+## 14. Autonomous execution when the user is offline
+
+The user may disconnect from the internet, close ChatGPT, lock their phone, or otherwise be unavailable after starting this task. Do not depend on the user being online for ordinary engineering decisions.
+
+- **If this Codex task is running in a hosted/cloud execution environment:** continue working there independently of the user's phone, browser or ChatGPT session. Do not pause for user presence. Complete the implementation, tests, commits, pushes and CI follow-up as described above.
+- **If this Codex task is running in a local environment:** continue while that local machine, Codex process, network connection and GitHub authentication remain available. Do not claim that work can continue after the machine is shut down, the process is stopped, or the network is disconnected. Save progress in small, coherent commits so work can resume safely.
+- Do not wait for a reply, approval, confirmation, online status or a new prompt for routine implementation choices. Use the acceptance criteria in this file and sensible engineering judgment.
+- If a build/test or push fails due to a transient network/service error, preserve local changes, retry with bounded backoff, and continue with other offline-capable work. Do not discard work or repeatedly hammer a failing service.
+- If credentials, permissions, branch protection, a third-party account, a physical device, WhatsApp, Play Console, or a network dependency blocks a step, continue every independent task that can still be completed. Record the exact blocker and the smallest required user action. Never invent credentials, bypass access controls, or claim a blocked push/test succeeded.
+- Commit working increments frequently. Before pushing, fetch the latest `origin/main` and integrate changes safely. Never force-push or overwrite another contributor's work.
+- At the end of each work session, leave a durable progress note in the repository (for example `PROGRESS.md`) containing the current commit, completed work, remaining work, test status, blockers and exact next action. Update it on each meaningful checkpoint.
+- Continue until all source-level definition-of-done criteria are met, the final source is on `main`, and Master Command CI passes for that exact commit. Do not create APK/AAB during this phase.
+
+**Truthful runtime rule:** this instruction means "do not wait for the user while the Codex runtime is active"; it does not grant a stopped local process the ability to run offline or restart itself. A hosted Codex task can outlive the user's disconnected client only while the hosted task itself remains active and has required repository/network access.
