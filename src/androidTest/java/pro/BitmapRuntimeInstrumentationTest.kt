@@ -3,14 +3,22 @@ package pro
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.test.InstrumentationTestCase
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
 
 /** Runs on an Android device/emulator; source CI compiles this suite but does not execute it. */
-class BitmapRuntimeInstrumentationTest : InstrumentationTestCase() {
+@RunWith(AndroidJUnit4::class)
+class BitmapRuntimeInstrumentationTest {
 
-    fun testAndroidWebpEncoderAndDecoderRoundTripTransparentCanvas() {
+    @Test
+    fun androidWebpEncoderAndDecoderRoundTripTransparentCanvas() {
         val source = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
         try {
             source.eraseColor(Color.TRANSPARENT)
@@ -23,22 +31,24 @@ class BitmapRuntimeInstrumentationTest : InstrumentationTestCase() {
 
             val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             assertNotNull("Android BitmapFactory could not decode its WebP output", decoded)
+            val result = decoded!!
             try {
-                assertEquals(512, decoded!!.width)
-                assertEquals(512, decoded.height)
+                assertEquals(512, result.width)
+                assertEquals(512, result.height)
                 assertEquals("Transparent pixels must remain transparent", 0,
-                    Color.alpha(decoded.getPixel(0, 0)))
+                    Color.alpha(result.getPixel(0, 0)))
                 assertTrue("Opaque content must survive WebP encoding",
-                    Color.alpha(decoded.getPixel(256, 256)) > 0)
+                    Color.alpha(result.getPixel(256, 256)) > 0)
             } finally {
-                decoded?.recycle()
+                result.recycle()
             }
         } finally {
             source.recycle()
         }
     }
 
-    fun testAnimatedWebpEncoderParserAndAndroidDecoderRoundTrip() {
+    @Test
+    fun animatedWebpEncoderParserAndAndroidDecoderRoundTrip() {
         val durations = listOf(120, 180)
         val encoded = animateFrameSequence(durations) { index ->
             Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply {
@@ -52,7 +62,8 @@ class BitmapRuntimeInstrumentationTest : InstrumentationTestCase() {
         assertTrue("Encoded animation did not meet sticker WebP limits",
             StickerAssetInspector.isValidStickerBytes(encoded, true))
 
-        val file = File(instrumentation.targetContext.cacheDir, "animation-" + System.nanoTime() + ".webp")
+        val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+            "animation-" + System.nanoTime() + ".webp")
         try {
             file.writeBytes(encoded)
             val document = AnimatedWebpFrameParser.parse(file)
@@ -84,8 +95,9 @@ class BitmapRuntimeInstrumentationTest : InstrumentationTestCase() {
         }
     }
 
-    fun testProjectMetadataPersistsAcrossRepositoryRecreationOnDevice() {
-        val context = instrumentation.targetContext
+    @Test
+    fun projectMetadataPersistsAcrossRepositoryRecreationOnDevice() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.cacheDir, "project-instrumentation-" + System.nanoTime())
         try {
             val repository = ProjectRepository(root)
