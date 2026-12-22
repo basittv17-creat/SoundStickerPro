@@ -72,6 +72,28 @@ class Studio:Activity(){
    }
   }
  }
+ fun showTutorial(firstRun:Boolean,step:Int=0){
+  val pages=listOf(
+   t("Step 1 of 6 · Choose media\\nChoose a photo for a still sticker or a video for an animated sticker. You can also import an existing WebP sticker.","مرحلہ 1 از 6 · تصویر یا ویڈیو منتخب کریں۔","चरण 1/6 · फोटो या वीडियो चुनें।"),
+   t("Step 2 of 6 · Adjust the picture\\nUse zoom, horizontal/vertical position and rotation to frame your sticker.","مرحلہ 2 از 6 · تصویر کا سائز، جگہ اور زاویہ تبدیل کریں۔","चरण 2/6 · तस्वीर का आकार, जगह और कोण बदलें।"),
+   t("Step 3 of 6 · Add words\\nType a caption or emoji. Preview before saving.","مرحلہ 3 از 6 · عبارت یا ایموجی شامل کریں۔","चरण 3/6 · टेक्स्ट या इमोजी जोड़ें۔"),
+   t("Step 4 of 6 · Add sound\\nImport audio, use the video soundtrack, or record your voice. Trim it, change volume and try effects.","مرحلہ 4 از 6 · آڈیو شامل کریں یا اپنی آواز ریکارڈ کریں۔","चरण 4/6 · ऑडियो जोड़ें या अपनी आवाज़ रिकॉर्ड करें।"),
+   t("Step 5 of 6 · Preview and save\\nPreview the result, then save it to a matching static or animated pack. A pack needs 3–30 stickers.","مرحلہ 5 از 6 · پیش منظر دیکھیں اور پیک میں محفوظ کریں۔","चरण 5/6 · प्रीव्यू देखें और पैक में सेव करें।"),
+   t("Step 6 of 6 · Add to WhatsApp\\nOpen My Packs, choose your pack and tap Add to WhatsApp. You can also export an individual sticker to your gallery or share its image.","مرحلہ 6 از 6 · اپنا پیک WhatsApp میں شامل کریں۔","चरण 6/6 · अपना पैक WhatsApp में जोड़ें۔")
+  )
+  val index=step.coerceIn(0,pages.lastIndex)
+  val builder=AlertDialog.Builder(this).setTitle("How to use SoundSticker Pro")
+   .setMessage(pages[index])
+   .setPositiveButton(if(index==pages.lastIndex)"Finish" else "Next"){_,_->
+    if(index==pages.lastIndex)prefs.edit().putBoolean("onboarding_complete",true).apply()
+    else showTutorial(firstRun,index+1)
+   }
+  if(index>0)builder.setNeutralButton("Back"){_,_->showTutorial(firstRun,index-1)}
+  builder.setNegativeButton(if(firstRun)"Skip" else "Close"){_,_->
+   if(firstRun)prefs.edit().putBoolean("onboarding_complete",true).apply()
+  }
+  builder.show()
+ }
  fun updates(manual:Boolean){
   fun due()=System.currentTimeMillis()-prefs.getLong("shown",0)>=432000000L
   if(!manual&&!due())return
