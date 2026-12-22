@@ -426,7 +426,7 @@ class Studio:Activity(){
  fun pick(code:Int,type:String)=startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType(type).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_MIME_TYPES,if(code==2)arrayOf("audio/*","video/*") else arrayOf(type)),code)
  override fun onActivityResult(code:Int,result:Int,data:Intent?){
   super.onActivityResult(code,result,data)
-  if(result!=RESULT_OK)return
+  if(result!=RESULT_OK){if(code==1)pendingPackId=null;return}
   if(code==3){importStickerBatch(data);return}
   if(code !in 1..2)return
   val uri=data?.data?:return
