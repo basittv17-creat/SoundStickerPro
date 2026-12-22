@@ -25,6 +25,10 @@ Native Android sticker editor for creating and organizing visual stickers with o
 - Offline project repository with atomic metadata writes, up to 100 layers per project and a durable 50-step undo/redo journal that survives app restarts.
 - Native compositing canvas for image, video-frame and text layers, with touch-to-move, scale, rotate, visibility, locking and layer ordering.
 - Project export to 512 × 512 WebP sticker with optional voice audio transcoded to Ogg Opus and validated against file-size and duration limits.
+- First-launch six-step tutorial with Skip, Next and Back controls, also available from the three-dot menu.
+- Per-sticker emoji and accessibility descriptions, exposed through the WhatsApp sticker ContentProvider.
+- Save individual WebP stickers to the Android Pictures gallery or share them through Android's system chooser.
+- Add another sticker directly to its originating static or animated pack.
 - GitHub Actions source verification workflow.
 
 ## Build prerequisites
@@ -36,7 +40,7 @@ Native Android sticker editor for creating and organizing visual stickers with o
 ## Important compatibility notes
 WhatsApp sound stickers require a compatible WhatsApp Android version and valid media files. Sound files must be Ogg Opus (.opus) or AAC in MP4 (.m4a), at most 10 seconds and 256 KB. The official ContentProvider contract includes the optional `sticker_sound_file_name` column and serves the sound from the same `stickers_asset/<pack>/<filename>` route as the sticker image.
 
-The app does not read WhatsApp's private storage or databases. Users must explicitly select files they can access. WhatsApp Business compatibility must be tested separately.
+The app does not read WhatsApp's private storage or databases. Users must explicitly select files they can access. Gallery export and sharing happen only after the user taps the relevant action. WhatsApp Business compatibility must be tested separately.
 
 ## Privacy and release
 See [Privacy Policy](PRIVACY_POLICY.md) and [Google Play release checklist](STORE_RELEASE_CHECKLIST.md).
