@@ -27,6 +27,7 @@ class Studio : Activity() {
     var packId: String? = null
     var screen = "home"
     var recorder: MediaRecorder? = null
+    var recordingTarget: String? = null
     var recording: File? = null
     var recordDialog: AlertDialog? = null
     var player: MediaPlayer? = null
@@ -107,6 +108,14 @@ class Studio : Activity() {
                 setSelection(index)
                 column.addView(this,-1,dp(52))
             }
+        }
+        fun action(label: Int, block: () -> Unit) {
+            column.addView(Button(this@Studio).apply {
+                setText(label)
+                isAllCaps = false
+                minHeight = dp(48)
+                setOnClickListener { safe(block) }
+            })
         }
         fun show(title: Int, save: () -> Unit) {
             val d = dialog(AlertDialog.Builder(this@Studio).setTitle(title)
@@ -222,6 +231,7 @@ class Studio : Activity() {
                 .forEach { it.delete() }
         }
         projectId = state?.getString("project")
+        recordingTarget = state?.getString("recordTarget")
         selected = state?.getString("selected")
         packId = state?.getString("pack")
         screen = state?.getString("screen") ?: "home"
@@ -244,6 +254,7 @@ class Studio : Activity() {
 
     override fun onSaveInstanceState(state: Bundle) {
         state.putString("project",projectId)
+        state.putString("recordTarget",recordingTarget)
         state.putString("selected",selected)
         state.putString("pack",packId)
         state.putString("screen",screen)
@@ -326,7 +337,8 @@ class Studio : Activity() {
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code,result,data)
         if (code in 41..42) {
-            if (result == RESULT_OK) msg(S.saved)
+            // A client result does not prove the sound was imported or supported.
+            if (result == RESULT_OK) msg(S.wa_return)
             else msg(S.wa_error)
             return
         }
@@ -338,7 +350,7 @@ class Studio : Activity() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code,permissions,results)
         if (code == 7 && results.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
-            safe { record() } else msg(S.permission)
+            safe { record(recordingTarget) } else msg(S.permission)
     }
 
     override fun onStop() {

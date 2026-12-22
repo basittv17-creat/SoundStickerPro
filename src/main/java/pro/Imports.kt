@@ -129,13 +129,14 @@ fun Studio.importProject(id: String?, title: String, pack: String = "", original
     }
 }
 
-fun Studio.record() {
+fun Studio.record(target: String? = null) {
+    if (recorder != null || projectId == null) return
+    recordingTarget = target
     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
         requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO),7)
         return
     }
-    if (recorder != null || projectId == null) return
-    if ((repo.load(checkNotNull(projectId))?.layers.orEmpty()).count { it.kind == LayerKind.AUDIO } >= 8) {
+    if (target == null && (repo.load(checkNotNull(projectId))?.layers.orEmpty()).count { it.kind == LayerKind.AUDIO } >= 8) {
         report(TooLarge())
         return
     }
@@ -183,6 +184,8 @@ fun Studio.endRecording(save: Boolean) {
     recorder = null
     recordDialog?.dismiss()
     recordDialog = null
+    val target = recordingTarget
+    recordingTarget = null
     val file = recording
     recording = null
     val ok = runCatching { r.stop() }.isSuccess
@@ -196,7 +199,7 @@ fun Studio.endRecording(save: Boolean) {
     }
     work({
         try {
-            importProject(id,"",audio=true) { StorageGuard.copyFile(file,it,StickerRules.MAX_AUDIO_BYTES) }
+            importProject(id,"",audio=true,replace=target) { StorageGuard.copyFile(file,it,StickerRules.MAX_AUDIO_BYTES) }
         } finally { file.delete() }
     }) { openProject(id) }
 }

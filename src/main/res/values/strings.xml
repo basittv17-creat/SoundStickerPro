@@ -155,4 +155,11 @@
     <string name="retry" formatted="false">Retry</string>
     <string name="italic" formatted="false">Italic</string>
     <string name="stroke_color" formatted="false">Outline color (#RRGGBB)</string>
+    <string name="audition">Listen to this trim</string>
+    <string name="try_clip">Preview these edits</string>
+    <string name="soundtrack">Extract linked soundtrack</string>
+    <string name="record_replace">Replace with recording</string>
+    <string name="trim_limit">Select up to 10 seconds within the clip. Delay also counts.</string>
+    <string name="wa_return">WhatsApp returned. Check the sticker tray to confirm the pack and sound.</string>
+    <string name="replay">Replay</string>
 </resources>

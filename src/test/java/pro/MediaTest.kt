@@ -55,6 +55,16 @@ class MediaTest {
         assertEquals(0xff00ff00.toInt(),Webp.parse(bytes).backgroundColor)
     }
 
+    @Test fun editableDurationReflectsLinkedTrimAndDelay() {
+        val clip = EditorLayer("clip",LayerKind.VIDEO_FRAME,"movie",start=400,length=1700)
+        val audio = EditorLayer("track",LayerKind.AUDIO,"movie",start=40,delay=250,linked=clip.id)
+        assertEquals(1450,Sound.editableDuration(audio,listOf(clip),5000))
+        assertEquals(460,Sound.editableDuration(audio,listOf(clip),500))
+        assertThrows(IllegalArgumentException::class.java) {
+            Sound.editableDuration(audio.copy(delay=1700),listOf(clip),5000)
+        }
+    }
+
     @Test fun trimsGainDelayEffectsAndSync() {
         val video = EditorLayer("v",LayerKind.VIDEO_FRAME,"clip",start=500,length=1000)
         val track = EditorLayer("s",LayerKind.AUDIO,"clip",start=30,linked="v",delay=200,volume=50)

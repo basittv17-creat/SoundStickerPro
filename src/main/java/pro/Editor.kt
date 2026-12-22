@@ -180,7 +180,16 @@ private fun Studio.layerMenu(p: EditorProject, l: EditorLayer) {
         if (l.kind == LayerKind.TEXT) actions[S.edit] = { editText(p,l) }
         if (l.kind == LayerKind.AUDIO || l.kind == LayerKind.VIDEO_FRAME)
             actions[S.trim] = { timing(p,l,::update) }
+        if (l.kind == LayerKind.VIDEO_FRAME && layers.none { it.linked == l.id }) {
+            actions[S.soundtrack] = {
+                work({ audioLength(File(l.source)) }) { duration ->
+                    if (duration <= l.start) msg(S.bad_audio)
+                    else saveLayers(p,layers + EditorLayer(newId(),LayerKind.AUDIO,l.source,linked=l.id))
+                }
+            }
+        }
         if (l.kind == LayerKind.AUDIO) {
+            actions[S.record_replace] = { record(l.id) }
             actions[S.replace_audio] = { pick(4,"audio/*","video/*") }
             actions[if (l.visible) S.mute else S.unmute] = { update(l.copy(visible=!l.visible)) }
         } else actions[if (l.visible) S.hide else S.show] = { update(l.copy(visible=!l.visible)) }
@@ -257,22 +266,64 @@ private fun Studio.timing(p: EditorProject,l: EditorLayer,apply: (EditorLayer) -
         Form().run {
             note(s(S.duration)+" · "+total)
             if (linked != null) note(s(S.linked))
+            note(s(S.trim_limit))
             val start = field(S.start,l.start,true)
-            val length = field(S.duration,if (audio && l.length == 0) minOf(total,StickerRules.MAX_CLIP_MS) else l.length,true)
+            val initial = if (audio) runCatching { Sound.editableDuration(l,p.layers,total) }
+                .getOrDefault(0) else l.length
+            val length = field(S.duration,initial,true)
+            var desired = initial
+            column.addView(SeekBar(this@timing).apply {
+                contentDescription = s(S.start)
+                max = (total-1).coerceAtLeast(0)
+                progress = l.start
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar, position: Int, user: Boolean) {
+                        if (!user) return
+                        start.setText(position.toString())
+                        val ms = length.text.toString().toIntOrNull() ?: return
+                        if (length.hasFocus()) desired = ms
+                        length.setText(minOf(desired,total-position).toString())
+                    }
+                    override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                    override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                })
+            },-1,dp(48))
             val mode = if (!audio) spinner(S.video,if (l.motion) 0 else 1,S.clip,S.frame) else null
             val delay = if (audio) field(S.delay,l.delay,true) else null
             val gain = if (audio) field(S.gain,l.volume,true) else null
             val fade = if (audio) field(S.fade,l.fade,true) else null
             val effect = if (audio) spinner(S.effect,l.effect.ordinal,S.original,S.echo,S.deep,S.chip,S.robot) else null
-            show(S.trim) {
+            fun draft(): EditorLayer {
                 val from = start.number()
                 val ms = if (mode?.selectedItemPosition == 1) 0 else length.number()
                 require(from in 0 until total && ms <= total-from && (ms >= 100 || mode?.selectedItemPosition == 1))
                 val next = l.copy(start=from,length=ms,delay=delay?.number() ?: 0,volume=gain?.number() ?: 100,
                     fade=fade?.number() ?: 0,effect=Effect.entries[effect?.selectedItemPosition ?: 0])
-                if (audio) Sound.slice(next,p.layers)
-                apply(next)
+                Layers.validate(Layers.replace(p.layers,next))
+                if (audio) {
+                    val actual = Sound.editableDuration(next,p.layers,total)
+                    if (actual != ms) {
+                        length.setText(actual.toString())
+                        msg(S.trim_limit)
+                        return next.copy(length=actual)
+                    }
+                }
+                return next
             }
+            if (audio) {
+                action(S.audition) {
+                    val candidate = draft().copy(visible=true)
+                    val solo = listOfNotNull(linked,candidate)
+                    work({ renderAudio(solo) ?: throw InvalidSound() }) { bytes -> play(bytes) }
+                }
+                action(S.stop) { stopAudio() }
+            } else {
+                action(S.try_clip) {
+                    val candidate = draft().copy(visible=true)
+                    export(p.copy(layers=Layers.replace(p.layers,candidate)),Export.PREVIEW)
+                }
+            }
+            show(S.trim) { apply(draft()) }
         }
     }
 }

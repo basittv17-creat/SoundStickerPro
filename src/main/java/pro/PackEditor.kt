@@ -43,8 +43,10 @@ private fun Studio.preview(out: Rendered) {
             adjustViewBounds = true
             minimumHeight = dp(260)
         }
-        val d = dialog(AlertDialog.Builder(this).setView(view).setPositiveButton(S.close,null)
-            .setNeutralButton(S.preview,null))
+        if (out.animated && drawable !is Animatable) throw UnsupportedMedia()
+        val builder = AlertDialog.Builder(this).setView(view).setPositiveButton(S.close,null)
+        if (out.animated || out.sound != null) builder.setNeutralButton(S.replay,null)
+        val d = dialog(builder)
         fun start() {
             val animation = drawable as? Animatable
             animation?.stop()
@@ -57,7 +59,7 @@ private fun Studio.preview(out: Rendered) {
                 stopAudio()
             }
         })
-        d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { safe { start() } }
+        d.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { safe { start() } }
         start()
     }
 }

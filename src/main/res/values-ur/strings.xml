@@ -155,4 +155,11 @@
     <string name="retry" formatted="false">دوبارہ کوشش کریں</string>
     <string name="italic" formatted="false">ترچھا</string>
     <string name="stroke_color" formatted="false">خاکے کا رنگ (#RRGGBB)</string>
+    <string name="audition">تراشی ہوئی آواز سنیں</string>
+    <string name="try_clip">تبدیلیوں کا پیش منظر</string>
+    <string name="soundtrack">ویڈیو سے منسلک آواز لیں</string>
+    <string name="record_replace">ریکارڈنگ سے بدلیں</string>
+    <string name="trim_limit">کلپ میں تاخیر سمیت دس سیکنڈ تک چنیں۔</string>
+    <string name="wa_return">پیک اور آواز کی تصدیق کے لیے واٹس ایپ کی اسٹیکر ٹرے دیکھیں۔</string>
+    <string name="replay">دوبارہ چلائیں</string>
 </resources>

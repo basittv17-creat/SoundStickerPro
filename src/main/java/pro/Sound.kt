@@ -30,6 +30,11 @@ object Sound {
         return Slice(from, length, l.delay)
     }
 
+    fun editableDuration(track: EditorLayer, layers: List<EditorLayer>, available: Int): Int {
+        val slice = slice(track,layers)
+        return minOf(slice.duration,available-track.start).also { require(it > 0) }
+    }
+
     fun mix(output: IntArray, pcm: ShortArray, rate: Int, l: EditorLayer, slice: Slice): Int {
         require(pcm.isNotEmpty() && rate in 8000..192000 && output.size == MAX_SAMPLES)
         val step = rate.toDouble()/RATE * when (l.effect) {

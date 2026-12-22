@@ -155,4 +155,11 @@
     <string name="retry" formatted="false">फिर कोशिश करें</string>
     <string name="italic" formatted="false">तिरछा</string>
     <string name="stroke_color" formatted="false">किनारे का रंग (#RRGGBB)</string>
+    <string name="audition">कटी आवाज़ सुनें</string>
+    <string name="try_clip">बदलाव का प्रीव्यू</string>
+    <string name="soundtrack">वीडियो से जुड़ी आवाज़ निकालें</string>
+    <string name="record_replace">रिकॉर्डिंग से बदलें</string>
+    <string name="trim_limit">क्लिप में विलंब सहित दस सेकंड तक चुनें।</string>
+    <string name="wa_return">पैक और आवाज़ की पुष्टि के लिए WhatsApp की स्टिकर ट्रे देखें।</string>
+    <string name="replay">फिर चलाएँ</string>
 </resources>
