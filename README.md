@@ -83,3 +83,5 @@ Frame-by-frame exports preserve the source animation's complete frame count and 
 The source-level animated WebP parser tests cover frame geometry, timing, blend/disposal flags and the per-frame alpha header. Device-specific BitmapFactory decoding and WhatsApp import remain release checks and are not represented as passed by unit tests.
 
 The app's menu accessibility label, onboarding navigation controls, tutorial text rendering, project position fields, sticker metadata prompts, caption field and empty pack-name fallback now use the selected Urdu/Hindi language as well as English. The central UiText dictionary remains a transitional coverage layer; remaining strings and RTL layout still require a full screen-by-screen localization audit.
+
+Animated-editor mode is now selected from bounded RIFF/WebP inspection rather than relying solely on the Android drawable class. An animated non-WebP import is rejected, and devices that cannot produce an animated WebP preview receive a clear error rather than an apparently static preview paired with animated export.

@@ -701,13 +701,20 @@ class Studio:Activity(){
    val m=MediaMetadataRetriever()
    try{m.setDataSource(f.path);duration=m.extractMetadata(9)!!.toInt();iv.setImageBitmap(m.getScaledFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,512,512))}finally{m.release()}
   }else{
+   val webpInfo=StickerAssetInspector.inspectWebp(f)
    val drawable=ImageDecoder.decodeDrawable(ImageDecoder.createSource(f)){decoder,info,_->if(info.size.width>1024||info.size.height>1024)decoder.setTargetSampleSize(maxOf(info.size.width,info.size.height)/512)}
-   iv.setImageDrawable(drawable);animated=drawable is AnimatedImageDrawable
+   animated=webpInfo?.animated==true
+   if(drawable is AnimatedImageDrawable && !animated){
+    drawable.stop()
+    error("Animated images must be imported as a valid animated WebP sticker")
+   }
    if(animated){
-    val info=StickerAssetInspector.inspectWebp(f)?:error("This animated WebP is malformed or exceeds the supported limits")
-    require(info.animated&&info.width==512&&info.height==512){"Animated sticker must be valid 512 × 512 WebP"}
+    val info=webpInfo?:error("This animated WebP is malformed or exceeds the supported limits")
+    require(info.width==512&&info.height==512){"Animated sticker must be valid 512 × 512 WebP"}
+    require(drawable is AnimatedImageDrawable){"This device cannot preview this animated WebP safely. The original file has not been changed."}
     animationDuration=info.durationMs.toInt()
    }
+   iv.setImageDrawable(drawable)
    (drawable as? Animatable)?.start()
   }
   // Imported animations expose only controls that are applied to every decoded frame.
