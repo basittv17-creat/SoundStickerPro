@@ -310,11 +310,11 @@ class Studio:Activity(){
   clear();label("Layers · "+p.name,22f)
   p.layers.forEachIndexed{index,layer->
    label("${index+1}. ${layer.kind} · ${layer.text.ifBlank{File(layer.source).name}}",15f)
-   button(if(layer.visible)"Hide layer" else "Show layer"){
+   button(if(layer.visible)t("Hide layer","لیئر چھپائیں","लेयर छिपाएँ") else t("Show layer","لیئر دکھائیں","लेयर दिखाएँ")){
     val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(visible=!it.visible)else it});layerManager(id)
    }
-   button("Move up"){if(index>0){val now=projectRepo.load(id)!!;val list=now.layers.toMutableList();java.util.Collections.swap(list,index,index-1);projectRepo.updateLayers(id,list);layerManager(id)}}
-   button("Move down"){if(index<p.layers.lastIndex){val now=projectRepo.load(id)!!;val list=now.layers.toMutableList();java.util.Collections.swap(list,index,index+1);projectRepo.updateLayers(id,list);layerManager(id)}}
+   button(t("Move up","اوپر منتقل کریں","ऊपर ले जाएँ")){if(index>0){val now=projectRepo.load(id)!!;val list=now.layers.toMutableList();java.util.Collections.swap(list,index,index-1);projectRepo.updateLayers(id,list);layerManager(id)}}
+   button(t("Move down","نیچے منتقل کریں","नीचे ले जाएँ")){if(index<p.layers.lastIndex){val now=projectRepo.load(id)!!;val list=now.layers.toMutableList();java.util.Collections.swap(list,index,index+1);projectRepo.updateLayers(id,list);layerManager(id)}}
    button(t("Set position","پوزیشن مقرر کریں","स्थिति सेट करें")){
     if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button}
     val fields=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),0)}
@@ -353,12 +353,12 @@ class Studio:Activity(){
       }.onFailure{msg(it.message?:"Could not save transform")}
      }.show()
    }
-   button("Scale up"){if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button};val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(scale=(it.scale*1.15f).coerceAtMost(10f))else it});layerManager(id)}
-   button("Scale down"){if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button};val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(scale=(it.scale/1.15f).coerceAtLeast(.05f))else it});layerManager(id)}
-   button("Rotate 15°"){if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button};val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(rotation=(it.rotation+15f)%360f)else it});layerManager(id)}
-   button("Reset transform"){if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button};val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(x=.5f,y=.5f,scale=1f,rotation=0f)else it});layerManager(id)}
-   button(if(layer.locked)"Unlock layer" else "Lock layer"){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(locked=!it.locked)else it});layerManager(id)}
-   if(layer.kind==LayerKind.TEXT)button("Edit text"){
+   button(t("Scale up","سائز بڑھائیں","आकार बढ़ाएँ")){if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button};val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(scale=(it.scale*1.15f).coerceAtMost(10f))else it});layerManager(id)}
+   button(t("Scale down","سائز کم کریں","आकार घटाएँ")){if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button};val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(scale=(it.scale/1.15f).coerceAtLeast(.05f))else it});layerManager(id)}
+   button(t("Rotate 15°","15° گھمائیں","15° घुमाएँ")){if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button};val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(rotation=(it.rotation+15f)%360f)else it});layerManager(id)}
+   button(t("Reset transform","اصل پوزیشن بحال کریں","ट्रांसफ़ॉर्म रीसेट करें")){if(layer.locked){msg(t("Unlock the layer first","پہلے لیئر ان لاک کریں","पहले लेयर अनलॉक करें"));return@button};val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(x=.5f,y=.5f,scale=1f,rotation=0f)else it});layerManager(id)}
+   button(if(layer.locked)t("Unlock layer","لیئر ان لاک کریں","लेयर अनलॉक करें") else t("Lock layer","لیئر لاک کریں","लेयर लॉक करें")){val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(locked=!it.locked)else it});layerManager(id)}
+   if(layer.kind==LayerKind.TEXT)button(t("Edit text","متن تبدیل کریں","टेक्स्ट बदलें")){
     val input=EditText(this).apply{setText(layer.text)}
     AlertDialog.Builder(this).setTitle("Edit text layer").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save"){_,_->val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.map{if(it.id==layer.id)it.copy(text=input.text.toString().take(300))else it});layerManager(id)}.show()
    }
@@ -371,12 +371,12 @@ class Studio:Activity(){
     list.add(indexNow+1,list[indexNow].copy(id="layer_"+java.util.UUID.randomUUID().toString(),locked=false))
     projectRepo.updateLayers(id,list);layerManager(id)
    }
-   button("Delete layer"){confirm{val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.filterNot{it.id==layer.id});layerManager(id)}}
+   button(t("Delete layer","لیئر حذف کریں","लेयर हटाएँ")){confirm{val now=projectRepo.load(id)!!;projectRepo.updateLayers(id,now.layers.filterNot{it.id==layer.id});layerManager(id)}}
   }
-  button("Add text layer"){addProjectText(id)}
-  button("Undo"){projectRepo.undo(id);layerManager(id)}
-  button("Redo"){projectRepo.redo(id);layerManager(id)}
-  button("Back to project"){openProject(id)}
+  button(t("Add text layer","متن کی لیئر شامل کریں","टेक्स्ट लेयर जोड़ें")){addProjectText(id)}
+  button(t("Undo","واپس کریں","पूर्ववत करें")){projectRepo.undo(id);layerManager(id)}
+  button(t("Redo","دوبارہ کریں","फिर से करें")){projectRepo.redo(id);layerManager(id)}
+  button(t("Back to project","پروجیکٹ پر واپس جائیں","प्रोजेक्ट पर वापस जाएँ")){openProject(id)}
  }
 
  fun pack(d:File){
