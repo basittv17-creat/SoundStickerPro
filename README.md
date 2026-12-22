@@ -79,3 +79,5 @@ Project metadata writes now retain a previous valid snapshot as a backup. If the
 Imported animated WebP stickers can now be parsed frame-by-frame, composited using frame offsets, timing and disposal/blend flags, visually transformed and captioned across the animation, then re-encoded as animated WebP. The frame sequence keeps only the canvas, one decoded frame and one snapshot at a time instead of retaining every frame bitmap. Real-device checks of alpha, frame timing and WhatsApp compatibility remain required before release.
 
 Frame-by-frame exports preserve the source animation's complete frame count and per-frame display durations. Encoding retries lower WebP quality levels if the result exceeds the sticker byte limit; it does not silently drop source frames to meet the limit.
+
+The source-level animated WebP parser tests cover frame geometry, timing, blend/disposal flags and the per-frame alpha header. Device-specific BitmapFactory decoding and WhatsApp import remain release checks and are not represented as passed by unit tests.

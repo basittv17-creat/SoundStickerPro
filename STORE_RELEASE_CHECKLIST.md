@@ -17,7 +17,7 @@ This checklist is a release gate, not a claim that the app is already approved.
 - [ ] Verify the processing dialog cancellation behavior during SAF copy, batch import, animation and audio conversion.
 - [ ] Verify output WebP files with an independent decoder.
 - [ ] Verify static and animated WebP output on multiple Android versions, including alpha and animation loop boundaries.
-- [ ] Verify imported animated WebP visual editing remains disabled until frame-by-frame rendering is implemented.
+- [ ] Verify imported animated WebP frame-by-frame edits on real devices: every source frame and duration is preserved, transparency and disposal/blending are correct, preview matches export, and the final file stays within 500 KB.
 - [ ] Verify Ogg Opus duration, CRC and timestamps with the current WhatsApp validator.
 - [ ] Verify AAC/M4A track MIME is audio/mp4a-latm before ContentProvider exposure.
 - [ ] Verify AAC/M4A codec and duration with MediaMetadataRetriever and the current WhatsApp validator.
