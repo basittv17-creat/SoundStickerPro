@@ -42,6 +42,12 @@ Native Android sticker editor for creating and organizing visual stickers with o
 - Android Gradle Plugin 8.10.1
 - Gradle 8.11.1
 
+## Media validation
+
+Sticker files are inspected as RIFF/WebP containers rather than accepted by extension alone. Static and animated assets are checked for a 512 × 512 canvas, file-size limits, animation frame timing and total duration. Sound assets are inspected as Ogg Opus or MP4/M4A, including MP4 atom bounds and the unsupported edit-list restriction.
+
+The native project canvas supports dragging plus two-finger scale and rotation, with numeric controls and durable undo/redo. Imported animated WebP visuals are preserved unchanged rather than showing editing controls that do not affect every frame; sound can still be added or replaced. Frame-by-frame editing of imported animated WebP remains a release blocker.
+
 ## Important compatibility notes
 WhatsApp sound stickers require a compatible WhatsApp Android version and valid media files. Sound files must be Ogg Opus (.opus) or AAC in MP4 (.m4a), at most 10 seconds and 256 KB. The official ContentProvider contract includes the optional `sticker_sound_file_name` column and serves the sound from the same `stickers_asset/<pack>/<filename>` route as the sticker image.
 
@@ -56,4 +62,4 @@ The app does not read WhatsApp's private storage or databases. Users must explic
 ## Privacy and release
 See [Privacy Policy](PRIVACY_POLICY.md) and [Google Play release checklist](STORE_RELEASE_CHECKLIST.md).
 
-The project is not yet certified as release-ready. The Master Command CI workflow runs source tests, Kotlin compilation and Android lint only; it does not create an APK or AAB. The project editor currently provides basic compositing and transform controls, not a full professional timeline editor. Audio/video codec availability varies by Android device and requires real-device validation. Do not publish until these limitations are resolved, all release checklist items are verified on real devices, and current WhatsApp sound-sticker integration is tested end-to-end.
+The project is not yet certified as release-ready. The Master Command CI workflow runs source tests, Kotlin compilation and Android lint only; it does not create an APK or AAB. The project editor provides native compositing, layer transforms, text layers and sound attachment; it is not a full professional timeline editor. Imported animated WebP visual editing remains unsupported, and codec availability requires real-device validation. Do not publish until these limitations are resolved, all release checklist items are verified on real devices, and current WhatsApp sound-sticker integration is tested end-to-end.

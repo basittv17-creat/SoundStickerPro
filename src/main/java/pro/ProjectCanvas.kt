@@ -12,6 +12,8 @@ import android.media.MediaMetadataRetriever
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.min
+import kotlin.math.atan2
+import kotlin.math.hypot
 
 /** Lightweight native canvas for composing project image, video-frame and text layers. */
 class ProjectCanvasView(
@@ -34,10 +36,16 @@ class ProjectCanvasView(
     private var originalY = 0f
     private var changed = false
     private var transparentRender = false
+    private var pinching = false
+    private var pinchStartDistance = 1f
+    private var pinchStartAngle = 0f
+    private var pinchStartScale = 1f
+    private var pinchStartRotation = 0f
 
     init {
         setBackgroundColor(Color.rgb(247, 245, 253))
         isFocusable = true
+        contentDescription = "Sticker project canvas. Drag to move a layer; use two fingers to scale and rotate."
     }
 
     fun updateLayers(next: List<EditorLayer>) {
@@ -142,46 +150,77 @@ class ProjectCanvasView(
         }
     }
 
+    private fun pointerDistance(event: MotionEvent): Float {
+        if (event.pointerCount < 2) return 1f
+        val dx = event.getX(1) - event.getX(0)
+        val dy = event.getY(1) - event.getY(0)
+        return hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
+    }
+
+    private fun pointerAngle(event: MotionEvent): Float {
+        if (event.pointerCount < 2) return 0f
+        return Math.toDegrees(atan2((event.getY(1)-event.getY(0)).toDouble(), (event.getX(1)-event.getX(0)).toDouble())).toFloat()
+    }
+
+    private fun angleDelta(current: Float, initial: Float): Float {
+        var delta=current-initial
+        if(delta>180f)delta-=360f
+        if(delta < -180f)delta+=360f
+        return delta
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val side = min(width, height).toFloat() * 0.92f
         val left = (width - side) / 2f
         val top = (height - side) / 2f
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downX = event.x
-                downY = event.y
-                val hit = layers.asReversed().firstOrNull { layer ->
-                    if (!layer.visible || layer.locked || layer.kind == LayerKind.AUDIO) return@firstOrNull false
-                    val cx = left + layer.x * side
-                    val cy = top + layer.y * side
-                    val radius = side * if (layer.kind == LayerKind.TEXT) .22f else .38f * layer.scale.coerceIn(.2f, 2f)
-                    kotlin.math.abs(event.x - cx) <= radius && kotlin.math.abs(event.y - cy) <= radius
+                downX=event.x;downY=event.y
+                val hit=layers.asReversed().firstOrNull { layer ->
+                    if(!layer.visible||layer.locked||layer.kind==LayerKind.AUDIO)return@firstOrNull false
+                    val cx=left+layer.x*side;val cy=top+layer.y*side
+                    val radius=side*(if(layer.kind==LayerKind.TEXT).22f else .38f*layer.scale.coerceIn(.2f,2f))
+                    kotlin.math.abs(event.x-cx)<=radius&&kotlin.math.abs(event.y-cy)<=radius
                 }
-                selectedId = hit?.id
-                originalX = hit?.x ?: 0f
-                originalY = hit?.y ?: 0f
-                changed = false
-                invalidate()
-                return hit != null
+                selectedId=hit?.id;originalX=hit?.x?:0f;originalY=hit?.y?:0f
+                changed=false;pinching=false;invalidate()
+                return hit!=null
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                val selected=layers.firstOrNull{it.id==selectedId}?:return false
+                if(event.pointerCount>=2&&!selected.locked){
+                    pinching=true;pinchStartDistance=pointerDistance(event);pinchStartAngle=pointerAngle(event)
+                    pinchStartScale=selected.scale;pinchStartRotation=selected.rotation
+                    return true
+                }
             }
             MotionEvent.ACTION_MOVE -> {
-                val id = selectedId ?: return false
-                val dx = (event.x - downX) / side
-                val dy = (event.y - downY) / side
-                layers = layers.map { layer ->
-                    if (layer.id == id) layer.copy(x = (originalX + dx).coerceIn(-.5f, 1.5f), y = (originalY + dy).coerceIn(-.5f, 1.5f)) else layer
+                val id=selectedId?:return false
+                val selected=layers.firstOrNull{it.id==id}?:return false
+                if(pinching&&event.pointerCount>=2){
+                    val changedLayer=LayerTransforms.pinch(selected.copy(scale=pinchStartScale,rotation=pinchStartRotation),pointerDistance(event)/pinchStartDistance,angleDelta(pointerAngle(event),pinchStartAngle))
+                    layers=layers.map{if(it.id==id)changedLayer else it}
+                }else{
+                    val moved=LayerTransforms.move(selected,originalX+(event.x-downX)/side,originalY+(event.y-downY)/side)
+                    layers=layers.map{if(it.id==id)moved else it}
                 }
-                changed = true
-                invalidate()
-                return true
+                changed=true;invalidate();return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (changed) onLayerChanged(layers)
-                performClick()
-                return selectedId != null
+            MotionEvent.ACTION_POINTER_UP -> {
+                if(pinching&&event.pointerCount>=2){
+                    val remain=if(event.actionIndex==0)1 else 0
+                    downX=event.getX(remain);downY=event.getY(remain)
+                    val selected=layers.firstOrNull{it.id==selectedId}
+                    originalX=selected?.x?:originalX;originalY=selected?.y?:originalY
+                    pinching=false;return true
+                }
+            }
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
+                if(changed)onLayerChanged(layers)
+                pinching=false;performClick();return selectedId!=null
             }
         }
-        return true
+        return selectedId!=null
     }
 
     override fun performClick(): Boolean {

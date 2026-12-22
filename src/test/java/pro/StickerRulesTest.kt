@@ -6,6 +6,16 @@ import org.junit.Test
 import java.io.File
 
 class StickerRulesTest {
+
+    private fun validOpusBytes(durationMs: Long = 1_000L): ByteArray {
+        fun le(value: Long, count: Int) = ByteArray(count) { i -> (value ushr (8*i)).toByte() }
+        fun page(sequence: Int, flags: Int, granule: Long, body: ByteArray) = java.io.ByteArrayOutputStream().apply {
+            write("OggS".toByteArray());write(0);write(flags);write(le(granule,8));write(le(1,4));write(le(sequence.toLong(),4));write(le(0,4));write(1);write(body.size);write(body)
+        }.toByteArray()
+        val head=ByteArray(19).apply { "OpusHead".toByteArray().copyInto(this);this[8]=1;this[9]=1;this[10]=0x38;this[11]=1;this[12]=0x80.toByte();this[13]=0xbb.toByte() }
+        return page(0,2,-1L,head)+page(1,4,312L+durationMs*48L,byteArrayOf(0))
+    }
+
     @Test fun acceptsOnlyGeneratedPackIdentifiers() {
         assertTrue(StickerRules.isValidPackIdentifier("a1735000000000"))
         assertTrue(StickerRules.isValidPackIdentifier("v1735000000000"))
@@ -36,11 +46,11 @@ class StickerRulesTest {
     @Test fun enforcesSoundFileSizeAndDuration() {
         val file = File.createTempFile("sound", ".opus")
         try {
-            file.writeBytes(ByteArray(256_000))
+            file.writeBytes(validOpusBytes(10_000))
             assertTrue(StickerRules.isValidSoundFile(file, 10_000))
             assertFalse(StickerRules.isValidSoundFile(file, 10_001))
             assertFalse(StickerRules.isValidSoundFile(file, 0))
-            file.writeBytes(ByteArray(256_001))
+            file.writeBytes(ByteArray((StickerRules.MAX_SOUND_BYTES + 1).toInt()))
             assertFalse(StickerRules.isValidSoundFile(file, 5_000))
         } finally {
             file.delete()

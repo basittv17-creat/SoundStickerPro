@@ -4,6 +4,7 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.res.AssetFileDescriptor
 import android.database.MatrixCursor
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import java.io.File
@@ -18,12 +19,33 @@ fun File.sound(): File = File(parentFile, nameWithoutExtension + ".opus")
 class Packs : ContentProvider() {
     override fun onCreate() = true
 
+    private fun validSound(file: File): Boolean {
+        val duration = if (file.extension.equals("opus", true)) {
+            StickerAssetInspector.opusDurationMs(file)
+        } else {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(file.path)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            } catch (_: Exception) {
+                null
+            } finally {
+                retriever.release()
+            }
+        } ?: return false
+        return StickerRules.isValidSoundFile(file, duration)
+    }
+
     private fun packs(): List<File> = context!!.filesDir.listFiles().orEmpty().filter { dir ->
+        val animated = dir.name.startsWith("v")
+        val stickers = dir.items()
         dir.isDirectory &&
+            dir.canonicalFile.parentFile == context!!.filesDir.canonicalFile &&
             StickerRules.isValidPackIdentifier(dir.name) &&
             File(dir, "title").isFile &&
             File(dir, "tray.png").isFile &&
-            StickerRules.isValidPackSize(dir.items().size)
+            StickerRules.isValidPackSize(stickers.size) &&
+            stickers.all { StickerRules.isValidStickerFile(it, animated) }
     }
 
     override fun query(
@@ -113,7 +135,7 @@ class Packs : ContentProvider() {
                                 if (
                                     sound.isFile &&
                                     StickerRules.isSupportedSoundFileName(sound.name) &&
-                                    sound.length() in 1L..StickerRules.MAX_SOUND_BYTES
+                                    validSound(sound)
                                 ) {
                                     sound.name
                                 } else {
@@ -137,12 +159,12 @@ class Packs : ContentProvider() {
         val pack = packs().singleOrNull { it.name == parts[1] }
             ?: throw FileNotFoundException("Unknown sticker pack")
         val fileName = parts[2]
+        val file = File(pack, fileName)
         val allowed = fileName == "tray.png" ||
-            StickerRules.isValidStickerFileName(fileName) ||
-            StickerRules.isSupportedSoundFileName(fileName)
+            (StickerRules.isValidStickerFileName(fileName) && StickerRules.isValidStickerFile(file, pack.name.startsWith("v"))) ||
+            (StickerRules.isSupportedSoundFileName(fileName) && validSound(file))
         require(allowed) { "Invalid sticker asset name" }
 
-        val file = File(pack, fileName)
         if (!file.isFile || file.canonicalFile.parentFile != pack.canonicalFile) {
             throw FileNotFoundException("Sticker asset not found")
         }

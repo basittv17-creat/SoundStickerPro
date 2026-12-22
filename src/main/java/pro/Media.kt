@@ -11,11 +11,12 @@ private fun ByteArrayOutputStream.chunk(id:String,bytes:ByteArray){
  write(id.toByteArray());num(bytes.size,4);write(bytes);if(bytes.size%2!=0)write(0)
 }
 fun animate(ms:Int,frame:(Int)->Bitmap):ByteArray{
+ require(ms in 16..StickerRules.MAX_ANIMATION_DURATION_MS.toInt()){"Animation must be 16 ms to 10 seconds"}
  for(rate in listOf(12,8,5,3,2)){
   val count=max(2,ms*rate/1000)
   val out=ByteArrayOutputStream()
   out.write("WEBP".toByteArray())
-  out.chunk("VP8X",byteArrayOf(18,0,0,0,-1,1,0,-1,1,0))
+  out.chunk("VP8X",byteArrayOf(2,0,0,0,-1,1,0,-1,1,0))
   out.chunk("ANIM",ByteArray(6))
   for(i in 0 until count){
    val b=frame(i*ms/count)
@@ -33,11 +34,21 @@ fun animate(ms:Int,frame:(Int)->Bitmap):ByteArray{
    out.chunk("ANMF",payload.toByteArray())
    if(out.size()>500000)break
   }
-  if(out.size()<=499992)return ByteArrayOutputStream().apply{chunk("RIFF",out.toByteArray())}.toByteArray()
+  if(out.size()<=499992){
+   val result=ByteArrayOutputStream().apply{chunk("RIFF",out.toByteArray())}.toByteArray()
+   val checkFile=File.createTempFile("soundsticker-animation",".webp")
+   try{
+    checkFile.writeBytes(result)
+    require(StickerAssetInspector.isValidStickerFile(checkFile,true)){"Generated animation is not a valid 512 × 512 WebP"}
+   }finally{checkFile.delete()}
+   return result
+  }
  }
  error("Shorten this clip")
 }
 fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
+ require(start>=0 && ms in 1..StickerRules.MAX_SOUND_DURATION_MS.toInt()){"Audio selection must be no longer than 10 seconds"}
+ require(effect in 0..4 && gain in 0f..2f){"Unsupported audio effect or volume"}
  val x=MediaExtractor()
  val info=MediaCodec.BufferInfo()
  val pcm=ArrayList<Short>()
@@ -115,5 +126,6 @@ fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
   }
   mux.stop()
  }finally{enc.release();mux.release()}
- require(dest.length() in 1L..256000L)
+ require(dest.length() in 1L..StickerRules.MAX_SOUND_BYTES)
+ require(StickerAssetInspector.opusDurationMs(dest)?.let{it in 1L..StickerRules.MAX_SOUND_DURATION_MS}==true){"Encoder did not produce a valid Ogg Opus sound"}
 }

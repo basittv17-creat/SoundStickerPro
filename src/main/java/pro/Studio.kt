@@ -245,7 +245,7 @@ class Studio:Activity(){
      output.outputStream().use{bitmap.compress(Bitmap.CompressFormat.WEBP,quality,it)}
      quality-=10
     }while(output.length()>StickerRules.MAX_STATIC_WEBP_BYTES&&quality>=10)
-    require(output.length()<=StickerRules.MAX_STATIC_WEBP_BYTES){"Project image is larger than WhatsApp's sticker limit"}
+    require(StickerRules.isValidStickerFile(output,false)){"Project export must be a valid 512 × 512 static WebP under 100 KB"}
    }finally{bitmap.recycle()}
    output.sound().delete()
    if(audioLayer!=null){
@@ -542,7 +542,7 @@ class Studio:Activity(){
        val output=File(dir,String.format(java.util.Locale.US,"%02d.webp",index+1))
        var quality=90
        do{output.outputStream().use{scaled.compress(Bitmap.CompressFormat.WEBP,quality,it)};quality-=10}while(output.length()>100000&&quality>=10)
-       require(output.length()<=100000){"Image "+(index+1)+" cannot be compressed under 100 KB"}
+       require(StickerRules.isValidStickerFile(output,false)){"Image "+(index+1)+" must be a valid 512 × 512 static WebP under 100 KB"}
        if(index==0)tray=Bitmap.createScaledBitmap(scaled,96,96,true)
        scaled.recycle()
       }finally{bitmap.recycle()}
@@ -576,20 +576,29 @@ class Studio:Activity(){
   val iv=ImageView(this);preview=iv;body.addView(iv,-1,dp(220))
   var duration=10000
   var animated=false
+  var animationDuration=0
   if(video){
    val m=MediaMetadataRetriever()
    try{m.setDataSource(f.path);duration=m.extractMetadata(9)!!.toInt();iv.setImageBitmap(m.getScaledFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,512,512))}finally{m.release()}
   }else{
    val drawable=ImageDecoder.decodeDrawable(ImageDecoder.createSource(f)){decoder,info,_->if(info.size.width>1024||info.size.height>1024)decoder.setTargetSampleSize(maxOf(info.size.width,info.size.height)/512)}
    iv.setImageDrawable(drawable);animated=drawable is AnimatedImageDrawable
+   if(animated){
+    val info=StickerAssetInspector.inspectWebp(f)?:error("This animated WebP is malformed or exceeds the supported limits")
+    require(info.animated&&info.width==512&&info.height==512){"Animated sticker must be valid 512 × 512 WebP"}
+    animationDuration=info.durationMs.toInt()
+   }
    (drawable as? Animatable)?.start()
   }
-  val start=slider("Video start (ms)",duration,0)
-  val length=slider("Length (ms)",10000,minOf(duration,3000))
-  val zoom=slider("Zoom %",300,100)
-  val x=slider("Horizontal",200,100);val y=slider("Vertical",200,100)
-  val rotation=slider("Rotation",360,0)
-  val caption=EditText(this).apply{hint="Caption or emoji";body.addView(this)}
+  // Do not expose edit controls that do not affect every frame of an imported animation.
+  val start=if(!animated)slider("Video start (ms)",duration,0) else null
+  val length=if(!animated)slider("Length (ms)",10000,minOf(duration,3000)) else null
+  val zoom=if(!animated)slider("Zoom %",300,100) else null
+  val x=if(!animated)slider("Horizontal",200,100) else null
+  val y=if(!animated)slider("Vertical",200,100) else null
+  val rotation=if(!animated)slider("Rotation",360,0) else null
+  val caption=if(!animated)EditText(this).apply{hint="Caption or emoji";body.addView(this)} else null
+  if(animated)label("Animated WebP visual editing is not available yet. The source animation is preserved; sound can still be added or replaced.")
   val offset=slider("Audio start (ms)",120000,0)
   val gain=slider("Volume %",200,100)
   val effects=Spinner(this).apply{adapter=ArrayAdapter(this@Studio,android.R.layout.simple_spinner_dropdown_item,listOf("Original","Echo","Deep","Chipmunk","Robot"));body.addView(this)}
@@ -608,10 +617,13 @@ class Studio:Activity(){
   }
   fun render(save:Boolean,asProject:Boolean=false){
    stopRecording()
-   val sound=snd;val from=start.progress;val ms=minOf(length.progress,if(video)duration-from else 10000)
+   val sound=snd
+   val from=start?.progress?:0
+   val ms=if(animated)animationDuration.coerceIn(1,10000) else minOf(length?.progress?:3000,if(video)duration-from else 10000)
    require(ms>=100){"Select a longer segment"}
-   val z=zoom.progress.coerceAtLeast(1)/100f;val dx=x.progress;val dy=y.progress;val angle=rotation.progress.toFloat()
-   val text=caption.text.toString();val off=offset.progress+if(video&&sound==f)from else 0
+   val z=(zoom?.progress?:100).coerceAtLeast(1)/100f
+   val dx=x?.progress?:100;val dy=y?.progress?:100;val angle=(rotation?.progress?:0).toFloat()
+   val text=caption?.text?.toString().orEmpty();val off=offset.progress+if(video&&sound==f)from else 0
    val volume=gain.progress/100f;val fx=effects.selectedItemPosition
    work({
     val out=File(cacheDir,"preview.webp");out.sound().delete()
@@ -647,11 +659,32 @@ class Studio:Activity(){
  }
  fun saveTo(out:File,kind:String){
   fun save(d:File,title:String){
-   d.mkdirs();val dest=File(d,System.currentTimeMillis().toString()+".webp")
-   out.copyTo(dest);if(out.sound().exists())out.sound().copyTo(dest.sound())
-   val bmp=ImageDecoder.decodeBitmap(ImageDecoder.createSource(dest)){decoder,_,_->decoder.setTargetSize(96,96);decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE}
-   File(d,"tray.png").outputStream().use{bmp.compress(Bitmap.CompressFormat.PNG,100,it)}
-   File(d,"title").writeText(title);pack(d)
+   val animated=kind=="v"
+   require(StickerRules.isValidPackIdentifier(d.name)){"Invalid sticker pack identifier"}
+   require(d.items().size<StickerRules.MAX_STICKERS_PER_PACK){"This sticker pack already contains 30 stickers"}
+   require(StickerRules.isValidStickerFile(out,animated)){"Sticker output has an invalid type, canvas size or file size"}
+   require(d.items().all{StickerRules.isValidStickerFile(it,animated)}){"A pack cannot mix static and animated stickers"}
+   d.mkdirs()
+   val dest=File(d,System.currentTimeMillis().toString()+".webp")
+   try{
+    out.copyTo(dest)
+    if(out.sound().isFile){
+     out.sound().copyTo(dest.sound())
+     val soundDuration=StickerAssetInspector.opusDurationMs(dest.sound())?:error("Sticker sound is not a valid Ogg Opus file")
+     require(StickerRules.isValidSoundFile(dest.sound(),soundDuration)){"Sticker sound exceeds WhatsApp limits"}
+    }
+    val original=ImageDecoder.decodeBitmap(ImageDecoder.createSource(dest)){decoder,_,_->decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE}
+    val tray=Bitmap.createScaledBitmap(original,StickerRules.TRAY_ICON_SIZE,StickerRules.TRAY_ICON_SIZE,true)
+    if(tray!==original)original.recycle()
+    File(d,"tray.png").outputStream().use{tray.compress(Bitmap.CompressFormat.PNG,100,it)}
+    tray.recycle()
+    require(File(d,"tray.png").length()<=StickerRules.MAX_TRAY_ICON_BYTES){"Tray icon must be at most 50 KB"}
+    File(d,"title").writeText(title.take(128))
+    File(d,"title").setLastModified(System.currentTimeMillis())
+    pack(d)
+   }catch(error:Throwable){
+    dest.delete();dest.sound().delete();throw error
+   }
   }
   val list=dirs().filter{it.name.startsWith(kind)&&it.items().size<30}
   val requested=pendingPackId
@@ -665,7 +698,7 @@ class Studio:Activity(){
    msg("The selected pack is full or does not match this sticker type. Choose another pack.")
   }
   dialog("Save to",list.map{File(it,"title").readText()}+"New pack"){i->
-   if(i==list.size){if(dirs().size>=10)msg("10 pack limit")else name{save(File(filesDir,kind+System.currentTimeMillis()),it)}}
+   if(i==list.size){if(dirs().size>=StickerRules.MAX_PACKS)msg("10 pack limit")else name{save(File(filesDir,kind+System.currentTimeMillis()),it)}}
    else save(list[i],File(list[i],"title").readText())
   }
  }

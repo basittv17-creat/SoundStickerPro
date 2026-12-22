@@ -1,6 +1,9 @@
 package pro
 
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Properties
 
 enum class LayerKind { IMAGE, VIDEO_FRAME, TEXT, STICKER, AUDIO }
@@ -155,8 +158,11 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
             require(layer.id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Invalid layer identifier" }
             require(layer.source.length <= 4096) { "Layer source is too long" }
             require(layer.text.length <= 500) { "Layer text is too long" }
+            require(layer.kind == LayerKind.TEXT || layer.source.isNotBlank()) { "Media layers need a source" }
             require(layer.x.isFinite() && layer.y.isFinite() && layer.scale.isFinite() && layer.rotation.isFinite())
+            require(layer.x in -0.5f..1.5f && layer.y in -0.5f..1.5f) { "Layer position is outside canvas bounds" }
             require(layer.scale in 0.05f..10f)
+            require(layer.rotation in -360f..360f) { "Layer rotation must be between -360 and 360 degrees" }
         }
     }
 
@@ -249,10 +255,19 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
 
     private fun atomicProperties(target: File, properties: Properties) {
         val temp = File(target.parentFile, target.name + ".tmp")
-        temp.outputStream().buffered().use { properties.store(it, "SoundSticker Pro offline data") }
-        if (!temp.renameTo(target)) {
-            temp.copyTo(target, overwrite = true)
-            check(temp.delete()) { "Could not clean temporary project file" }
+        try {
+            FileOutputStream(temp).use { stream ->
+                properties.store(stream, "SoundSticker Pro offline data")
+                stream.flush()
+                stream.fd.sync()
+            }
+            try {
+                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temp.exists()) temp.delete()
         }
     }
 }
