@@ -175,26 +175,30 @@ class Studio:Activity(){
  }
  fun createProjectFromCurrent(){
   val source=src?:run{msg("Choose media first");return}
+  val soundSource=snd?.takeIf{it.isFile}
   name{title->
-   runCatching{
-    val p=projectRepo.create(title)
-   try{
-    val folder=File(File(filesDir,"projects"),p.id)
-    val media=File(folder,"media").apply{mkdirs()}
-    val suffix=if(source.name=="clip")".mp4" else if(source.name=="photo")".webp" else "."+source.extension
-    require(media.usableSpace>source.length()+2L*1024*1024){"Not enough free storage for this project"}
-    val copy=File(media,"source"+suffix)
-    StorageGuard.copyFile(source,copy,source.length())
-    val layers=mutableListOf(EditorLayer("media",if(source.name=="clip")LayerKind.VIDEO_FRAME else LayerKind.IMAGE,copy.absolutePath))
-    snd?.takeIf{it.isFile}?.let{sound->
-     require(media.usableSpace>sound.length()+2L*1024*1024){"Not enough free storage for project audio"}
-     val audio=File(media,"voice."+if(sound.extension.isBlank())"m4a" else sound.extension)
-     StorageGuard.copyFile(sound,audio,sound.length());layers+=EditorLayer("audio",LayerKind.AUDIO,audio.absolutePath)
+   work({
+    val project=projectRepo.create(title)
+    try{
+     val media=File(File(File(filesDir,"projects"),project.id),"media").apply{mkdirs()}
+     val suffix=if(source.name=="clip")".mp4" else if(source.name=="photo")".webp" else "."+source.extension
+     require(media.usableSpace>source.length()+2L*1024*1024){"Not enough free storage for this project"}
+     val copy=File(media,"source"+suffix)
+     StorageGuard.copyFile(source,copy,source.length())
+     val layers=mutableListOf(EditorLayer("media",if(source.name=="clip")LayerKind.VIDEO_FRAME else LayerKind.IMAGE,copy.absolutePath))
+     soundSource?.let{sound->
+      require(media.usableSpace>sound.length()+2L*1024*1024){"Not enough free storage for project audio"}
+      val audioFile=File(media,"voice."+if(sound.extension.isBlank())"m4a" else sound.extension)
+      StorageGuard.copyFile(sound,audioFile,sound.length())
+      layers+=EditorLayer("audio",LayerKind.AUDIO,audioFile.absolutePath)
+     }
+     projectRepo.updateLayers(project.id,layers)
+     project.id
+    }catch(error:Throwable){
+     projectRepo.delete(project.id)
+     throw error
     }
-    projectRepo.updateLayers(p.id,layers)
-    openProject(p.id)
-   }catch(error:Throwable){projectRepo.delete(p.id);throw error}
-   }.onFailure{msg(it.message?:"Could not save project")}
+   }){projectId->openProject(projectId)}
   }
  }
  fun openProject(id:String){
@@ -228,18 +232,23 @@ class Studio:Activity(){
   startActivityForResult(intent,1)
  }
  fun addImportedAudioToProject(id:String,file:File){
-  val p=projectRepo.load(id)?:return
   val media=File(File(File(filesDir,"projects"),id),"media").apply{mkdirs()}
-  val ext=file.extension.ifBlank{"m4a"}
-  val dest=File(media,"voice_"+System.currentTimeMillis()+"."+ext)
-  runCatching{
-   require(media.usableSpace>file.length()+2L*1024*1024){"Not enough free storage for project audio"}
-   StorageGuard.copyFile(file,dest,file.length())
-   val layers=p.layers.filterNot{it.kind==LayerKind.AUDIO}+
-    EditorLayer("audio_"+System.currentTimeMillis(),LayerKind.AUDIO,dest.absolutePath)
-   projectRepo.updateLayers(id,layers)
-   openProject(id)
-  }.onFailure{dest.delete();msg(it.message?:"Audio import failed")}
+  val token=java.util.UUID.randomUUID().toString()
+  val dest=File(media,"voice_"+token+"."+file.extension.ifBlank{"m4a"})
+  work({
+   try{
+    require(media.usableSpace>file.length()+2L*1024*1024){"Not enough free storage for project audio"}
+    StorageGuard.copyFile(file,dest,file.length())
+    val current=projectRepo.load(id)?:error("Project not found")
+    val layers=current.layers.filterNot{it.kind==LayerKind.AUDIO}+
+     EditorLayer("audio_"+token,LayerKind.AUDIO,dest.absolutePath)
+    projectRepo.updateLayers(id,layers)
+    id
+   }catch(error:Throwable){
+    dest.delete()
+    throw error
+   }
+  }){projectId->openProject(projectId)}
  }
  fun exportProject(id:String,canvasView:ProjectCanvasView){
   val p=projectRepo.load(id)?:return
@@ -275,36 +284,48 @@ class Studio:Activity(){
   }){file->saveTo(file,"a")}
  }
  fun createProjectFromRendered(rendered:File){
-  name{title->runCatching{
-   val project=projectRepo.create(title)
-   try{
-    val media=File(File(File(filesDir,"projects"),project.id),"media").apply{mkdirs()}
-    require(media.usableSpace>rendered.length()+2L*1024*1024){"Not enough free storage for this project"}
-    val image=File(media,"sticker.webp")
-    StorageGuard.copyFile(rendered,image,rendered.length())
-    val layers=mutableListOf(EditorLayer("rendered",LayerKind.IMAGE,image.absolutePath))
-    val sound=rendered.sound()
-    if(sound.isFile){
-     require(media.usableSpace>sound.length()+2L*1024*1024){"Not enough free storage for project audio"}
-     val audio=File(media,"voice.opus")
-     StorageGuard.copyFile(sound,audio,sound.length())
-     layers+=EditorLayer("audio",LayerKind.AUDIO,audio.absolutePath)
+  name{title->
+   work({
+    val project=projectRepo.create(title)
+    try{
+     val media=File(File(File(filesDir,"projects"),project.id),"media").apply{mkdirs()}
+     require(media.usableSpace>rendered.length()+2L*1024*1024){"Not enough free storage for this project"}
+     val image=File(media,"sticker.webp")
+     StorageGuard.copyFile(rendered,image,rendered.length())
+     val layers=mutableListOf(EditorLayer("rendered",LayerKind.IMAGE,image.absolutePath))
+     val sound=rendered.sound()
+     if(sound.isFile){
+      require(media.usableSpace>sound.length()+2L*1024*1024){"Not enough free storage for project audio"}
+      val audioFile=File(media,"voice.opus")
+      StorageGuard.copyFile(sound,audioFile,sound.length())
+      layers+=EditorLayer("audio",LayerKind.AUDIO,audioFile.absolutePath)
+     }
+     projectRepo.updateLayers(project.id,layers)
+     project.id
+    }catch(error:Throwable){
+     projectRepo.delete(project.id)
+     throw error
     }
-    projectRepo.updateLayers(project.id,layers)
-    openProject(project.id)
-   }catch(error:Throwable){projectRepo.delete(project.id);throw error}
-  }.onFailure{msg(it.message?:"Could not save rendered project")}}
+   }){projectId->openProject(projectId)}
+  }
  }
  fun addImportedLayerToProject(id:String,file:File,video:Boolean){
-  val p=projectRepo.load(id)?:return
   val media=File(File(File(filesDir,"projects"),id),"media").apply{mkdirs()}
-  val dest=File(media,"layer_"+System.currentTimeMillis()+if(video)".mp4" else ".webp")
-  runCatching{
-   require(media.usableSpace>file.length()+2L*1024*1024){"Not enough free storage for this layer"}
-   StorageGuard.copyFile(file,dest,file.length())
-   val layer=EditorLayer("layer_"+System.currentTimeMillis(),if(video)LayerKind.VIDEO_FRAME else LayerKind.IMAGE,dest.absolutePath)
-   projectRepo.updateLayers(id,p.layers+layer);openProject(id)
-  }.onFailure{dest.delete();msg(it.message?:"Import failed")}
+  val token=java.util.UUID.randomUUID().toString()
+  val dest=File(media,"layer_"+token+if(video)".mp4" else ".webp")
+  work({
+   try{
+    require(media.usableSpace>file.length()+2L*1024*1024){"Not enough free storage for this layer"}
+    StorageGuard.copyFile(file,dest,file.length())
+    val current=projectRepo.load(id)?:error("Project not found")
+    val layer=EditorLayer("layer_"+token,if(video)LayerKind.VIDEO_FRAME else LayerKind.IMAGE,dest.absolutePath)
+    projectRepo.updateLayers(id,current.layers+layer)
+    id
+   }catch(error:Throwable){
+    dest.delete()
+    throw error
+   }
+  }){projectId->openProject(projectId)}
  }
  fun addProjectText(id:String){
   val input=EditText(this).apply{hint="Enter text or emoji"}
