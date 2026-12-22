@@ -11,6 +11,28 @@ import java.io.IOException
 
 class StorageGuardTest {
     @Test
+    fun stalledStreamPreservesExistingDestination() {
+        val folder = createTempDir(prefix = "storage-stalled-")
+        try {
+            val destination = File(folder, "media")
+            destination.writeText("previous")
+            val stalled = object : java.io.InputStream() {
+                override fun read(): Int = 0
+                override fun read(b: ByteArray, off: Int, len: Int): Int = 0
+            }
+            try {
+                StorageGuard.copy(stalled, destination, 100L, 0L)
+                throw AssertionError("Stalled stream must fail")
+            } catch (_: IOException) {
+                assertEquals("previous", destination.readText())
+                assertTrue(folder.listFiles().orEmpty().none { it.extension == "part" })
+            }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
     fun copiesLocalFileThroughStagedPublication() {
         val folder = createTempDir(prefix = "storage-file-copy-")
         val source = File(folder, "source.bin")
