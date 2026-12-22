@@ -56,6 +56,9 @@ Make the existing editor a reliable end-to-end editor, not just a preview screen
 
 **Implementation status:** Imported animated WebP visual editing now uses an ANIM/ANMF parser, sequential frame compositing, per-frame transforms/caption overlays and frame-count/duration-preserving re-encoding. Parser structure/timing/alpha-header tests are included. These source tests do not replace real Android bitmap-decoder, visual, timing, memory or WhatsApp import tests; those release checks remain pending.
 
+
+- Treat canvas background color changes as first-class undo/redo history entries, persist them beside layer snapshots and test undo/redo after repository recreation.
+
 ## 4. Canvas, layers and project editor
 
 Complete the native project editor using the existing `ProjectRepository` and `ProjectCanvasView` rather than creating a disconnected second editor.

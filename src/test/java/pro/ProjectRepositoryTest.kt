@@ -55,6 +55,32 @@ class ProjectRepositoryTest {
         }
     }
 
+    @Test fun canvasBackgroundColorParticipatesInDurableUndoAndRedo() {
+        val root = createTempDir(prefix = "sound-project-background-history")
+        try {
+            val repository = ProjectRepository(root)
+            val project = repository.create("Background history", "background_history")
+            val white = android.graphics.Color.WHITE
+            val black = android.graphics.Color.BLACK
+            val yellow = android.graphics.Color.YELLOW
+
+            repository.setCanvasColor(project.id, white)
+            repository.setCanvasColor(project.id, black)
+
+            val reopened = ProjectRepository(root)
+            assertEquals(black, reopened.load(project.id)!!.canvasColor)
+            assertEquals(white, reopened.undo(project.id)!!.canvasColor)
+            assertEquals(black, ProjectRepository(root).redo(project.id)!!.canvasColor)
+
+            val latest = ProjectRepository(root)
+            latest.setCanvasColor(project.id, yellow)
+            assertEquals(yellow, latest.load(project.id)!!.canvasColor)
+            assertEquals(yellow, latest.redo(project.id)!!.canvasColor)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun undoRedoHistorySurvivesRepositoryRecreation() {
         val root = createTempDir(prefix = "sound-durable-history")
         try {

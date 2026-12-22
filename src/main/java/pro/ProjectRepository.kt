@@ -40,8 +40,9 @@ data class EditorProject(
 
 /** Offline project storage with a durable, bounded undo/redo journal. */
 class ProjectRepository(private val root: File, private val historyLimit: Int = 50) {
-    private val undo = mutableMapOf<String, ArrayDeque<List<EditorLayer>>>()
-    private val redo = mutableMapOf<String, ArrayDeque<List<EditorLayer>>>()
+    private data class ProjectSnapshot(val layers: List<EditorLayer>, val canvasColor: Int)
+    private val undo = mutableMapOf<String, ArrayDeque<ProjectSnapshot>>()
+    private val redo = mutableMapOf<String, ArrayDeque<ProjectSnapshot>>()
     private val historyLoaded = mutableSetOf<String>()
 
     init {
@@ -136,7 +137,13 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
     fun setCanvasColor(id: String, color: Int): EditorProject {
         val current = load(id) ?: error("Project not found")
         if (current.canvasColor == color) return current
+        ensureHistory(id)
+        val history = undo.getOrPut(id) { ArrayDeque() }
+        history.addLast(ProjectSnapshot(current.layers.toList(), current.canvasColor))
+        while (history.size > historyLimit) history.removeFirst()
+        redo.getOrPut(id) { ArrayDeque() }.clear()
         write(current.copy(canvasColor = color, updatedAt = System.currentTimeMillis()))
+        persistHistory(id)
         return load(id)!!
     }
 
@@ -163,7 +170,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         if (current.layers == layers) return current
         ensureHistory(id)
         val u = undo.getOrPut(id) { ArrayDeque() }
-        u.addLast(current.layers.toList())
+        u.addLast(ProjectSnapshot(current.layers.toList(), current.canvasColor))
         while (u.size > historyLimit) u.removeFirst()
         redo.getOrPut(id) { ArrayDeque() }.clear()
         write(current.copy(layers = layers.toList(), updatedAt = System.currentTimeMillis()))
@@ -176,8 +183,8 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         val current = load(id) ?: return null
         ensureHistory(id)
         val previous = undo[id]?.removeLastOrNull() ?: return current
-        redo.getOrPut(id) { ArrayDeque() }.addLast(current.layers)
-        write(current.copy(layers = previous, updatedAt = System.currentTimeMillis()))
+        redo.getOrPut(id) { ArrayDeque() }.addLast(ProjectSnapshot(current.layers.toList(), current.canvasColor))
+        write(current.copy(layers = previous.layers, canvasColor = previous.canvasColor, updatedAt = System.currentTimeMillis()))
         persistHistory(id)
         return load(id)
     }
@@ -187,9 +194,9 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         val current = load(id) ?: return null
         ensureHistory(id)
         val next = redo[id]?.removeLastOrNull() ?: return current
-        undo.getOrPut(id) { ArrayDeque() }.addLast(current.layers)
+        undo.getOrPut(id) { ArrayDeque() }.addLast(ProjectSnapshot(current.layers.toList(), current.canvasColor))
         while ((undo[id]?.size ?: 0) > historyLimit) undo.getValue(id).removeFirst()
-        write(current.copy(layers = next, updatedAt = System.currentTimeMillis()))
+        write(current.copy(layers = next.layers, canvasColor = next.canvasColor, updatedAt = System.currentTimeMillis()))
         persistHistory(id)
         return load(id)
     }
@@ -259,9 +266,10 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         val file = File(dir(id), "history.properties")
         val p = Properties()
         if (file.isFile) runCatching { file.inputStream().use(p::load) }
-        val undoStack = ArrayDeque<List<EditorLayer>>()
-        val redoStack = ArrayDeque<List<EditorLayer>>()
-        fun readStack(name: String, target: ArrayDeque<List<EditorLayer>>) {
+        val undoStack = ArrayDeque<ProjectSnapshot>()
+        val redoStack = ArrayDeque<ProjectSnapshot>()
+        val currentCanvasColor = load(id)?.canvasColor ?: 0
+        fun readStack(name: String, target: ArrayDeque<ProjectSnapshot>) {
             val count = p.getProperty("$name.count", "0").toIntOrNull()?.coerceIn(0, historyLimit) ?: 0
             for (index in 0 until count) {
                 runCatching {
@@ -270,7 +278,9 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
                         readLayer(p, "$name.$index.layer.$layerIndex.")
                     }
                     validateLayers(snapshot)
-                    target.addLast(snapshot)
+                    val canvasColor = p.getProperty("$name.$index.canvasColor", currentCanvasColor.toString())
+                        .toIntOrNull() ?: currentCanvasColor
+                    target.addLast(ProjectSnapshot(snapshot, canvasColor))
                 }
             }
         }
@@ -282,12 +292,13 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
 
     private fun persistHistory(id: String) {
         val p = Properties()
-        fun writeStack(name: String, stack: ArrayDeque<List<EditorLayer>>) {
+        fun writeStack(name: String, stack: ArrayDeque<ProjectSnapshot>) {
             val snapshots = stack.toList().takeLast(historyLimit)
             p.setProperty("$name.count", snapshots.size.toString())
-            snapshots.forEachIndexed { snapshotIndex, layers ->
-                p.setProperty("$name.$snapshotIndex.count", layers.size.toString())
-                layers.forEachIndexed { layerIndex, layer ->
+            snapshots.forEachIndexed { snapshotIndex, snapshot ->
+                p.setProperty("$name.$snapshotIndex.count", snapshot.layers.size.toString())
+                p.setProperty("$name.$snapshotIndex.canvasColor", snapshot.canvasColor.toString())
+                snapshot.layers.forEachIndexed { layerIndex, layer ->
                     writeLayer(p, "$name.$snapshotIndex.layer.$layerIndex.", layer)
                 }
             }

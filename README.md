@@ -95,3 +95,5 @@ The device instrumentation suite also exercises the full animated WebP encoder â
 The Android instrumentation suite also verifies EXIF orientation on a real JPEG file by writing a 90-degree orientation tag and confirming the transformed bitmap dimensions. This remains compiled-only in CI until the instrumentation suite is run on a connected Android device or emulator.
 
 Urdu and Hindi coverage has been extended for remaining editor feedback, language selection, mute/audio controls, scale/rotation fields, layer types, and dynamic project/layer labels. These are still dictionary-backed translations; a complete visual RTL and wording review on device remains a release task.
+
+Canvas background color is now part of the same bounded, persisted undo/redo snapshots as layer changes. Changing the background clears the redo stack and can be undone/redone after recreating the repository, with a unit test covering the saved color history.
