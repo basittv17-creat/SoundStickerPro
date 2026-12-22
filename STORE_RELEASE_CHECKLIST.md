@@ -8,6 +8,10 @@ This checklist is a release gate, not a claim that the app is already approved.
 - [ ] Confirm target SDK against the current Play Console policy on submission day.
 - [ ] Verify all bundled native libraries support 16 KB memory page sizes if native libraries are added.
 - [ ] Test install, upgrade, uninstall and data retention on real devices.
+- [ ] Test first-run Learn/Skip onboarding and the three-dot How to use tutorial.
+- [ ] Test project thumbnails, timestamps, autosave and persistent undo/redo.
+- [ ] Test custom sticker emoji/accessibility metadata refresh in WhatsApp.
+- [ ] Test gallery export and system share chooser on Android 10+.
 - [ ] Test low-memory, low-storage, interrupted conversion and unsupported codec cases.
 - [ ] Verify output WebP files with an independent decoder.
 - [ ] Verify Ogg Opus container, Opus stream, duration, file size and continuous timestamps.
