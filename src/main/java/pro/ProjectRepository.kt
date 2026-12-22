@@ -25,17 +25,16 @@ data class EditorProject(
     val layers: List<EditorLayer>
 )
 
-/**
- * Offline project persistence and bounded undo/redo history.
- * Source paths are app-owned paths; imported media should be copied into project storage.
- */
+/** Offline project storage with a durable, bounded undo/redo journal. */
 class ProjectRepository(private val root: File, private val historyLimit: Int = 50) {
     private val undo = mutableMapOf<String, ArrayDeque<List<EditorLayer>>>()
     private val redo = mutableMapOf<String, ArrayDeque<List<EditorLayer>>>()
+    private val historyLoaded = mutableSetOf<String>()
 
     init {
         require(historyLimit in 1..200)
         if (!root.exists()) root.mkdirs()
+        check(root.isDirectory) { "Project storage is not a directory" }
     }
 
     private fun dir(id: String): File {
@@ -43,11 +42,13 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         return File(root, id)
     }
 
+    @Synchronized
     fun list(): List<EditorProject> = root.listFiles().orEmpty()
         .filter { it.isDirectory && File(it, "project.properties").isFile }
         .mapNotNull { load(it.name) }
         .sortedByDescending { it.updatedAt }
 
+    @Synchronized
     fun create(name: String, id: String = "p" + System.currentTimeMillis()): EditorProject {
         val safeName = name.trim().take(80).ifBlank { "Untitled project" }
         val folder = dir(id)
@@ -55,9 +56,12 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         check(folder.mkdirs()) { "Cannot create project folder" }
         val project = EditorProject(id, safeName, System.currentTimeMillis(), emptyList())
         write(project)
+        ensureHistory(id)
+        persistHistory(id)
         return project
     }
 
+    @Synchronized
     fun load(id: String): EditorProject? {
         val folder = dir(id)
         val file = File(folder, "project.properties")
@@ -65,27 +69,22 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         return runCatching {
             val p = Properties()
             file.inputStream().use(p::load)
-            val count = p.getProperty("layer.count", "0").toInt().coerceIn(0, 500)
-            val layers = (0 until count).map { i ->
-                EditorLayer(
-                    id = p.getProperty("layer.$i.id"),
-                    kind = LayerKind.valueOf(p.getProperty("layer.$i.kind")),
-                    source = p.getProperty("layer.$i.source", ""),
-                    text = p.getProperty("layer.$i.text", ""),
-                    x = p.getProperty("layer.$i.x", "0.5").toFloat().coerceIn(-2f, 2f),
-                    y = p.getProperty("layer.$i.y", "0.5").toFloat().coerceIn(-2f, 2f),
-                    scale = p.getProperty("layer.$i.scale", "1").toFloat().coerceIn(0.05f, 10f),
-                    rotation = p.getProperty("layer.$i.rotation", "0").toFloat().coerceIn(-3600f, 3600f),
-                    visible = p.getProperty("layer.$i.visible", "true").toBoolean(),
-                    locked = p.getProperty("layer.$i.locked", "false").toBoolean()
-                )
-            }
-            EditorProject(id, p.getProperty("name", "Untitled project"), p.getProperty("updatedAt", "0").toLong(), layers)
+            val count = p.getProperty("layer.count", "0").toInt()
+            require(count in 0..100) { "Invalid project layer count" }
+            val layers = (0 until count).map { i -> readLayer(p, "layer.$i.") }
+            val name = p.getProperty("name", "Untitled project").take(80)
+            val updated = p.getProperty("updatedAt", "0").toLong()
+            EditorProject(id, name, updated, layers)
         }.getOrNull()
     }
 
-    fun save(project: EditorProject) = write(project.copy(updatedAt = System.currentTimeMillis()))
+    @Synchronized
+    fun save(project: EditorProject) {
+        validateLayers(project.layers)
+        write(project.copy(updatedAt = System.currentTimeMillis()))
+    }
 
+    @Synchronized
     fun rename(id: String, name: String): EditorProject {
         val current = load(id) ?: error("Project not found")
         val updated = current.copy(name = name.trim().take(80).ifBlank { "Untitled project" })
@@ -93,72 +92,165 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         return load(id)!!
     }
 
+    @Synchronized
     fun delete(id: String): Boolean {
         undo.remove(id)
         redo.remove(id)
+        historyLoaded.remove(id)
         return dir(id).deleteRecursively()
     }
 
+    @Synchronized
     fun updateLayers(id: String, layers: List<EditorLayer>): EditorProject {
-        require(layers.size <= 100) { "A project can contain at most 100 layers" }
-        require(layers.map { it.id }.distinct().size == layers.size) { "Layer identifiers must be unique" }
+        validateLayers(layers)
         val current = load(id) ?: error("Project not found")
+        ensureHistory(id)
         val u = undo.getOrPut(id) { ArrayDeque() }
         u.addLast(current.layers.toList())
         while (u.size > historyLimit) u.removeFirst()
         redo.getOrPut(id) { ArrayDeque() }.clear()
-        save(current.copy(layers = layers.toList()))
+        write(current.copy(layers = layers.toList(), updatedAt = System.currentTimeMillis()))
+        persistHistory(id)
         return load(id)!!
     }
 
+    @Synchronized
     fun undo(id: String): EditorProject? {
         val current = load(id) ?: return null
+        ensureHistory(id)
         val previous = undo[id]?.removeLastOrNull() ?: return current
         redo.getOrPut(id) { ArrayDeque() }.addLast(current.layers)
-        save(current.copy(layers = previous))
+        write(current.copy(layers = previous, updatedAt = System.currentTimeMillis()))
+        persistHistory(id)
         return load(id)
     }
 
+    @Synchronized
     fun redo(id: String): EditorProject? {
         val current = load(id) ?: return null
+        ensureHistory(id)
         val next = redo[id]?.removeLastOrNull() ?: return current
         undo.getOrPut(id) { ArrayDeque() }.addLast(current.layers)
-        save(current.copy(layers = next))
+        while ((undo[id]?.size ?: 0) > historyLimit) undo.getValue(id).removeFirst()
+        write(current.copy(layers = next, updatedAt = System.currentTimeMillis()))
+        persistHistory(id)
         return load(id)
     }
 
+    @Synchronized
     fun reorder(id: String, orderedIds: List<String>): EditorProject {
         val current = load(id) ?: error("Project not found")
-        require(orderedIds.size == current.layers.size && orderedIds.toSet() == current.layers.map { it.id }.toSet())
+        require(orderedIds.size == current.layers.size)
+        require(orderedIds.toSet() == current.layers.map { it.id }.toSet())
         val byId = current.layers.associateBy { it.id }
         return updateLayers(id, orderedIds.map { byId.getValue(it) })
     }
 
+    private fun validateLayers(layers: List<EditorLayer>) {
+        require(layers.size <= 100) { "A project can contain at most 100 layers" }
+        require(layers.map { it.id }.distinct().size == layers.size) { "Layer identifiers must be unique" }
+        layers.forEach { layer ->
+            require(layer.id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Invalid layer identifier" }
+            require(layer.source.length <= 4096) { "Layer source is too long" }
+            require(layer.text.length <= 500) { "Layer text is too long" }
+            require(layer.x.isFinite() && layer.y.isFinite() && layer.scale.isFinite() && layer.rotation.isFinite())
+            require(layer.scale in 0.05f..10f)
+        }
+    }
+
+    private fun readLayer(p: Properties, prefix: String): EditorLayer {
+        val layer = EditorLayer(
+            id = p.getProperty(prefix + "id") ?: error("Missing layer identifier"),
+            kind = LayerKind.valueOf(p.getProperty(prefix + "kind") ?: error("Missing layer kind")),
+            source = p.getProperty(prefix + "source", "").take(4096),
+            text = p.getProperty(prefix + "text", "").take(500),
+            x = p.getProperty(prefix + "x", "0.5").toFloat(),
+            y = p.getProperty(prefix + "y", "0.5").toFloat(),
+            scale = p.getProperty(prefix + "scale", "1").toFloat(),
+            rotation = p.getProperty(prefix + "rotation", "0").toFloat(),
+            visible = p.getProperty(prefix + "visible", "true").toBoolean(),
+            locked = p.getProperty(prefix + "locked", "false").toBoolean()
+        )
+        require(layer.x.isFinite() && layer.y.isFinite() && layer.scale.isFinite() && layer.rotation.isFinite())
+        require(layer.scale in 0.05f..10f)
+        require(layer.id.matches(Regex("[A-Za-z0-9_-]{1,64}")))
+        return layer
+    }
+
+    private fun ensureHistory(id: String) {
+        if (!historyLoaded.add(id)) return
+        val file = File(dir(id), "history.properties")
+        val p = Properties()
+        if (file.isFile) runCatching { file.inputStream().use(p::load) }
+        val undoStack = ArrayDeque<List<EditorLayer>>()
+        val redoStack = ArrayDeque<List<EditorLayer>>()
+        fun readStack(name: String, target: ArrayDeque<List<EditorLayer>>) {
+            val count = p.getProperty("$name.count", "0").toIntOrNull()?.coerceIn(0, historyLimit) ?: 0
+            for (index in 0 until count) {
+                runCatching {
+                    val layerCount = p.getProperty("$name.$index.count", "0").toInt().coerceIn(0, 100)
+                    val snapshot = (0 until layerCount).map { layerIndex ->
+                        readLayer(p, "$name.$index.layer.$layerIndex.")
+                    }
+                    validateLayers(snapshot)
+                    target.addLast(snapshot)
+                }
+            }
+        }
+        readStack("undo", undoStack)
+        readStack("redo", redoStack)
+        undo[id] = undoStack
+        redo[id] = redoStack
+    }
+
+    private fun persistHistory(id: String) {
+        val p = Properties()
+        fun writeStack(name: String, stack: ArrayDeque<List<EditorLayer>>) {
+            val snapshots = stack.toList().takeLast(historyLimit)
+            p.setProperty("$name.count", snapshots.size.toString())
+            snapshots.forEachIndexed { snapshotIndex, layers ->
+                p.setProperty("$name.$snapshotIndex.count", layers.size.toString())
+                layers.forEachIndexed { layerIndex, layer ->
+                    writeLayer(p, "$name.$snapshotIndex.layer.$layerIndex.", layer)
+                }
+            }
+        }
+        writeStack("undo", undo[id] ?: ArrayDeque())
+        writeStack("redo", redo[id] ?: ArrayDeque())
+        atomicProperties(File(dir(id), "history.properties"), p)
+    }
+
+    private fun writeLayer(p: Properties, prefix: String, layer: EditorLayer) {
+        p.setProperty(prefix + "id", layer.id)
+        p.setProperty(prefix + "kind", layer.kind.name)
+        p.setProperty(prefix + "source", layer.source)
+        p.setProperty(prefix + "text", layer.text)
+        p.setProperty(prefix + "x", layer.x.toString())
+        p.setProperty(prefix + "y", layer.y.toString())
+        p.setProperty(prefix + "scale", layer.scale.toString())
+        p.setProperty(prefix + "rotation", layer.rotation.toString())
+        p.setProperty(prefix + "visible", layer.visible.toString())
+        p.setProperty(prefix + "locked", layer.locked.toString())
+    }
+
     private fun write(project: EditorProject) {
+        validateLayers(project.layers)
         val folder = dir(project.id)
         if (!folder.exists()) check(folder.mkdirs())
         val p = Properties()
         p.setProperty("name", project.name.take(80))
         p.setProperty("updatedAt", project.updatedAt.toString())
         p.setProperty("layer.count", project.layers.size.toString())
-        project.layers.forEachIndexed { i, layer ->
-            p.setProperty("layer.$i.id", layer.id)
-            p.setProperty("layer.$i.kind", layer.kind.name)
-            p.setProperty("layer.$i.source", layer.source)
-            p.setProperty("layer.$i.text", layer.text)
-            p.setProperty("layer.$i.x", layer.x.toString())
-            p.setProperty("layer.$i.y", layer.y.toString())
-            p.setProperty("layer.$i.scale", layer.scale.toString())
-            p.setProperty("layer.$i.rotation", layer.rotation.toString())
-            p.setProperty("layer.$i.visible", layer.visible.toString())
-            p.setProperty("layer.$i.locked", layer.locked.toString())
-        }
-        val target = File(folder, "project.properties")
-        val temp = File(folder, "project.properties.tmp")
-        temp.outputStream().use { p.store(it, "SoundSticker Pro offline project") }
+        project.layers.forEachIndexed { i, layer -> writeLayer(p, "layer.$i.", layer) }
+        atomicProperties(File(folder, "project.properties"), p)
+    }
+
+    private fun atomicProperties(target: File, properties: Properties) {
+        val temp = File(target.parentFile, target.name + ".tmp")
+        temp.outputStream().buffered().use { properties.store(it, "SoundSticker Pro offline data") }
         if (!temp.renameTo(target)) {
             temp.copyTo(target, overwrite = true)
-            temp.delete()
+            check(temp.delete()) { "Could not clean temporary project file" }
         }
     }
 }
