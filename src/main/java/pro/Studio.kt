@@ -22,6 +22,8 @@ class Studio:Activity(){
  var src:File?=null
  var snd:File?=null
  var busy=false
+ @Volatile private var workerThread:Thread?=null
+ private var processingDialog:AlertDialog?=null
  var preview:ImageView?=null
  var activeProjectId:String?=null
  var pendingPackId:String?=null
@@ -549,6 +551,7 @@ class Studio:Activity(){
      val buffer=ByteArray(64*1024)
      var total=0L
      while(true){
+      ProcessingCancellation.ensureActive()
       val n=stream.read(buffer)
       if(n<0)break
       total+=n
@@ -578,6 +581,7 @@ class Studio:Activity(){
     try{
      var tray:Bitmap?=null
      uris.forEachIndexed{index,uri->
+      ProcessingCancellation.ensureActive()
       val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
       contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,bounds)}
       require(bounds.outWidth in 1..1024&&bounds.outHeight in 1..1024){"Image dimensions must not exceed 1024 × 1024"}
@@ -605,11 +609,68 @@ class Studio:Activity(){
   }
  }
  fun <T> work(task:()->T,finish:(T)->Unit){
-  busy=true;msg("Processing…")
-  thread{
-   val r=runCatching(task)
-   runOnUiThread{busy=false;if(!isDestroyed&&!isFinishing)r.onSuccess{runCatching{finish(it)}.onFailure{e->msg(e.toString())}}.onFailure{msg(it.toString())}}
+  if(busy)return
+  busy=true
+  val status=TextView(this).apply{
+   text=t("Working on your media. You can cancel safely.","میڈیا پر کام جاری ہے۔ آپ اسے محفوظ طریقے سے منسوخ کر سکتے ہیں۔","मीडिया पर काम जारी है। आप इसे सुरक्षित रूप से रद्द कर सकते हैं।")
+   textSize=15f
+   setPadding(dp(20),dp(12),dp(20),dp(8))
+   contentDescription=text
   }
+  val progress=ProgressBar(this).apply{
+   isIndeterminate=true
+   contentDescription=t("Processing progress","پروسیسنگ جاری ہے","प्रोसेसिंग जारी है")
+  }
+  val content=LinearLayout(this).apply{
+   orientation=LinearLayout.VERTICAL
+   setPadding(dp(12),dp(8),dp(12),dp(8))
+   addView(progress,LinearLayout.LayoutParams(-1,dp(44)))
+   addView(status,LinearLayout.LayoutParams(-1,-2))
+  }
+  val dialog=AlertDialog.Builder(this)
+   .setTitle(t("Processing","پروسیسنگ","प्रोसेसिंग"))
+   .setView(content)
+   .setNegativeButton(t("Cancel","منسوخ کریں","रद्द करें"),null)
+   .create()
+  dialog.setCancelable(false)
+  dialog.setCanceledOnTouchOutside(false)
+  dialog.setOnShowListener{
+   dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener{button->
+    val worker=workerThread
+    if(worker!=null&&worker.isAlive){
+     status.text=t("Cancelling safely…","محفوظ طریقے سے منسوخ کیا جا رہا ہے…","सुरक्षित रूप से रद्द किया जा रहा है…")
+     button.isEnabled=false
+     worker.interrupt()
+    }
+   }
+  }
+  processingDialog=dialog
+  lateinit var worker:Thread
+  worker=Thread({
+   val outcome=runCatching{
+    ProcessingCancellation.ensureActive()
+    task()
+   }
+   val completedWorker=Thread.currentThread()
+   runOnUiThread{
+    if(workerThread===completedWorker)workerThread=null
+    busy=false
+    if(processingDialog===dialog)processingDialog=null
+    if(dialog.isShowing)dialog.dismiss()
+    if(isDestroyed||isFinishing)return@runOnUiThread
+    val error=outcome.exceptionOrNull()
+    if(error is InterruptedException || completedWorker.isInterrupted){
+     msg(t("Processing cancelled.","پروسیسنگ منسوخ کر دی گئی۔","प्रोसेसिंग रद्द कर दी गई।"))
+    }else{
+     outcome.onSuccess{result->
+      runCatching{finish(result)}.onFailure{failure->msg(failure.message?:failure.toString())}
+     }.onFailure{failure->msg(failure.message?:failure.toString())}
+    }
+   }
+  },"SoundStickerProWorker")
+  workerThread=worker
+  dialog.show()
+  worker.start()
  }
  fun slider(title:String,maxVal:Int,initial:Int):SeekBar{
   val l=label("$title  $initial")
@@ -761,5 +822,11 @@ class Studio:Activity(){
   }
  }
  override fun onStop(){stopRecording();player?.release();player=null;super.onStop()}
+ override fun onDestroy(){
+  workerThread?.interrupt()
+  processingDialog?.let{if(it.isShowing)it.dismiss()}
+  processingDialog=null
+  super.onDestroy()
+ }
  override fun onBackPressed(){if(!busy){stopRecording();if(src!=null||body.getChildAt(0) !is ImageView)home()else finish()}}
 }

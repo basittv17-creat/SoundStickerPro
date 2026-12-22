@@ -14,6 +14,7 @@ This checklist is a release gate, not a claim that the app is already approved.
 - [ ] Test custom sticker emoji/accessibility metadata refresh in WhatsApp.
 - [ ] Test gallery export and system share chooser on Android 10+.
 - [ ] Test low-memory, low-storage, interrupted conversion and unsupported codec cases.
+- [ ] Verify the processing dialog cancellation behavior during SAF copy, batch import, animation and audio conversion.
 - [ ] Verify output WebP files with an independent decoder.
 - [ ] Verify static and animated WebP output on multiple Android versions, including alpha and animation loop boundaries.
 - [ ] Verify imported animated WebP visual editing remains disabled until frame-by-frame rendering is implemented.

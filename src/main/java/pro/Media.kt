@@ -11,6 +11,7 @@ private fun ByteArrayOutputStream.chunk(id:String,bytes:ByteArray){
  write(id.toByteArray());num(bytes.size,4);write(bytes);if(bytes.size%2!=0)write(0)
 }
 fun animate(ms:Int,frame:(Int)->Bitmap):ByteArray{
+ ProcessingCancellation.ensureActive()
  require(ms in 16..StickerRules.MAX_ANIMATION_DURATION_MS.toInt()){"Animation must be 16 ms to 10 seconds"}
  for(rate in listOf(12,8,5,3,2)){
   val count=max(2,ms*rate/1000)
@@ -19,8 +20,9 @@ fun animate(ms:Int,frame:(Int)->Bitmap):ByteArray{
   out.chunk("VP8X",byteArrayOf(2,0,0,0,-1,1,0,-1,1,0))
   out.chunk("ANIM",ByteArray(6))
   for(i in 0 until count){
+   ProcessingCancellation.ensureActive()
    val b=frame(i*ms/count)
-   val data=b.webp(30+rate*4); b.recycle()
+   val data=try{b.webp(30+rate*4)}finally{b.recycle()}
    val payload=ByteArrayOutputStream()
    payload.num(0,6);payload.num(511,3);payload.num(511,3)
    payload.num((i+1)*ms/count-i*ms/count,3);payload.write(2)
@@ -63,8 +65,9 @@ fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
    dec.configure(fmt,null,null,0);dec.start()
    var end=false
    while(true){
+    ProcessingCancellation.ensureActive()
     if(!end){
-     val i=dec.dequeueInputBuffer(10000)
+     val i=dec.dequeueInputBuffer(1000)
      if(i>=0){
       val n=x.readSampleData(dec.getInputBuffer(i)!!,0)
       end=n<0 || x.sampleTime>=(start+ms)*1000L
@@ -72,13 +75,14 @@ fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
       if(!end)x.advance()
      }
     }
-    val j=dec.dequeueOutputBuffer(info,10000)
+    val j=dec.dequeueOutputBuffer(info,1000)
     if(j>=0){
      val f=dec.outputFormat;hz=f.getInteger("sample-rate")
      val ch=f.getInteger("channel-count")
      val buf=dec.getOutputBuffer(j)!!.order(ByteOrder.nativeOrder()).asShortBuffer()
      var k=0
      while(buf.remaining()>=ch){
+      if(k%1024==0)ProcessingCancellation.ensureActive()
       var sum=0;repeat(ch){sum+=buf.get().toInt()}
       val t=info.presentationTimeUs+k++*1000000L/hz
       if(t in start*1000L until (start+ms)*1000L)pcm.add((sum/ch).toShort())
@@ -97,12 +101,13 @@ fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
  try{
   enc.configure(MediaFormat.createAudioFormat("audio/opus",48000,1).apply{setInteger("bitrate",32000)},null,null,MediaCodec.CONFIGURE_FLAG_ENCODE)
   enc.start()
-  var track=-1;var at=0;var done=false
+  var track=-1;var at=0;var done=false;var muxStarted=false;var muxStopped=false
   val step=hz/48000.0*when(effect){2->0.8;3->1.3;else->1.0}
   val total=min(475200,(pcm.size/step).toInt())
   while(true){
+   ProcessingCancellation.ensureActive()
    if(!done){
-    val i=enc.dequeueInputBuffer(10000)
+    val i=enc.dequeueInputBuffer(1000)
     if(i>=0){
      val buf=enc.getInputBuffer(i)!!.order(ByteOrder.nativeOrder())
      val n=minOf(960,total-at,buf.remaining()/2)
@@ -116,16 +121,22 @@ fun audio(src:File,dest:File,start:Int,ms:Int,effect:Int,gain:Float){
      done=n==0;enc.queueInputBuffer(i,0,n*2,at*1000000L/48000,if(done)4 else 0);at+=n
     }
    }
-   val j=enc.dequeueOutputBuffer(info,10000)
-   if(j==-2){track=mux.addTrack(enc.outputFormat);mux.start()}
+   val j=enc.dequeueOutputBuffer(info,1000)
+   if(j==-2){track=mux.addTrack(enc.outputFormat);mux.start();muxStarted=true}
    if(j>=0){
     if(info.size>0 && info.flags and 2==0)mux.writeSampleData(track,enc.getOutputBuffer(j)!!,info)
     enc.releaseOutputBuffer(j,false)
     if(info.flags and 4!=0)break
    }
   }
+  require(muxStarted&&track>=0){"Audio encoder did not produce an Ogg Opus track"}
   mux.stop()
- }finally{enc.release();mux.release()}
+  muxStopped=true
+ }finally{
+  if(!muxStopped)dest.delete()
+  enc.release()
+  mux.release()
+ }
  require(dest.length() in 1L..StickerRules.MAX_SOUND_BYTES)
  require(StickerAssetInspector.opusDurationMs(dest)?.let{it in 1L..StickerRules.MAX_SOUND_DURATION_MS}==true){"Encoder did not produce a valid Ogg Opus sound"}
 }
