@@ -364,6 +364,7 @@ class Studio:Activity(){
    .setNegativeButton("Cancel",null)
    .setPositiveButton("Save"){_,_->runCatching{
     StickerMetadataStore.write(sticker,StickerMetadata(emoji.text.toString(),description.text.toString()))
+    File(dir,"title").setLastModified(System.currentTimeMillis())
     pack(dir)
    }.onFailure{msg(it.message?:"Could not save sticker details")}}
    .show()
