@@ -54,4 +54,44 @@ class ProjectRepositoryTest {
             root.deleteRecursively()
         }
     }
+
+    @Test fun undoRedoHistorySurvivesRepositoryRecreation() {
+        val root = createTempDir(prefix = "sound-durable-history")
+        try {
+            val repo = ProjectRepository(root)
+            val project = repo.create("Persistent history", "durable")
+            val first = EditorLayer("text_a", LayerKind.TEXT, "", text = "First")
+            val second = EditorLayer("text_b", LayerKind.TEXT, "", text = "Second")
+            repo.updateLayers(project.id, listOf(first))
+            repo.updateLayers(project.id, listOf(first, second))
+
+            val reopened = ProjectRepository(root)
+            assertEquals(listOf(first), reopened.undo(project.id)!!.layers)
+            val afterUndoRestart = ProjectRepository(root)
+            assertEquals(listOf(first, second), afterUndoRestart.redo(project.id)!!.layers)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun limitsLayerCountAndScale() {
+        val root = createTempDir(prefix = "sound-layer-limits")
+        try {
+            val repo = ProjectRepository(root)
+            val project = repo.create("Limits", "limits")
+            val invalid = EditorLayer("bad_scale", LayerKind.IMAGE, "image.webp", scale = 99f)
+            try {
+                repo.updateLayers(project.id, listOf(invalid))
+                fail("Expected invalid scale rejection")
+            } catch (_: IllegalArgumentException) {}
+            val tooMany = (0..100).map { EditorLayer("layer_$it", LayerKind.TEXT, "") }
+            try {
+                repo.updateLayers(project.id, tooMany)
+                fail("Expected layer count rejection")
+            } catch (_: IllegalArgumentException) {}
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }
