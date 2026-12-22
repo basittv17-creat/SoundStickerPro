@@ -381,8 +381,8 @@ class Studio:Activity(){
 
  fun pack(d:File){
   clear();label(File(d,"title").readText(),22f)
-  if(d.items().size<3)label("Save at least 3 stickers to export") else for(pkg in listOf("com.whatsapp","com.whatsapp.w4b")){
-   button(if(pkg.endsWith("w4b"))"Add to WhatsApp Business" else "Add to WhatsApp"){
+  if(d.items().size<3)label(t("Save at least 3 stickers to export","ایکسپورٹ کے لیے کم از کم 3 اسٹیکرز محفوظ کریں","निर्यात के लिए कम से कम 3 स्टिकर सेव करें")) else for(pkg in listOf("com.whatsapp","com.whatsapp.w4b")){
+   button(if(pkg.endsWith("w4b"))t("Add to WhatsApp Business","واٹس ایپ بزنس میں شامل کریں","WhatsApp Business में जोड़ें") else t("Add to WhatsApp","واٹس ایپ میں شامل کریں","WhatsApp में जोड़ें")){
     try {
     startActivity(Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").setPackage(pkg).putExtra("sticker_pack_id",d.name).putExtra("sticker_pack_name",File(d,"title").readText()).putExtra("sticker_pack_authority",packageName+".packs"))
     } catch (e:ActivityNotFoundException) {
@@ -392,20 +392,20 @@ class Studio:Activity(){
     }
    }
   }
-  button("Add another sticker"){pendingPackId=d.name;pick(1,if(d.name.startsWith("v"))"video/*" else "image/*")}
-  button("Stop audio playback"){stopAudio()}
-  button("Rename"){name{File(d,"title").writeText(it);pack(d)}}
+  button(t("Add another sticker","مزید اسٹیکر شامل کریں","एक और स्टिकर जोड़ें")){pendingPackId=d.name;pick(1,if(d.name.startsWith("v"))"video/*" else "image/*")}
+  button(t("Stop audio playback","آواز بند کریں","ऑडियो बंद करें")){stopAudio()}
+  button(t("Rename","نام تبدیل کریں","नाम बदलें")){name{File(d,"title").writeText(it);pack(d)}}
   d.items().forEach{f->
    val iv=ImageView(this);body.addView(iv,-1,dp(156));show(iv,f)
-   button("Sticker details · Emoji and description"){editStickerMetadata(d,f)}
-   button("Save to gallery"){exportStickerToGallery(f,false)}
-   button("Share sticker image"){exportStickerToGallery(f,true)}
-   button("Play sound"){play(f.sound())}
-   button("Edit a copy"){src=f;snd=f.sound().takeIf{it.exists()};edit()}
-   button("Delete"){confirm{f.delete();f.sound().delete();StickerMetadataStore.delete(f);File(d,"title").setLastModified(System.currentTimeMillis());pack(d)}}
+   button(t("Sticker details · Emoji and description","اسٹیکر کی تفصیلات · ایموجی اور وضاحت","स्टिकर विवरण · इमोजी और वर्णन")){editStickerMetadata(d,f)}
+   button(t("Save to gallery","گیلری میں محفوظ کریں","गैलरी में सेव करें")){exportStickerToGallery(f,false)}
+   button(t("Share sticker image","اسٹیکر شیئر کریں","स्टिकर साझा करें")){exportStickerToGallery(f,true)}
+   button(t("Play sound","آواز چلائیں","आवाज़ चलाएँ")){play(f.sound())}
+   button(t("Edit a copy","نقل میں ترمیم کریں","प्रतिलिपि संपादित करें")){src=f;snd=f.sound().takeIf{it.exists()};edit()}
+   button(t("Delete","حذف کریں","हटाएँ")){confirm{f.delete();f.sound().delete();StickerMetadataStore.delete(f);File(d,"title").setLastModified(System.currentTimeMillis());pack(d)}}
   }
-  button("Delete pack"){confirm{d.deleteRecursively();home()}}
-  button("Home"){home()}
+  button(t("Delete pack","پیک حذف کریں","पैक हटाएँ")){confirm{d.deleteRecursively();home()}}
+  button(t("Home","ہوم","होम")){home()}
  }
  fun editStickerMetadata(dir:File,sticker:File){
   val current=StickerMetadataStore.read(sticker)
