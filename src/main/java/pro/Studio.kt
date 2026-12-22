@@ -302,6 +302,50 @@ class Studio:Activity(){
   button("Delete pack"){confirm{d.deleteRecursively();home()}}
   button("Home"){home()}
  }
+ fun editStickerMetadata(dir:File,sticker:File){
+  val current=StickerMetadataStore.read(sticker)
+  val fields=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(8),dp(20),0)}
+  val emoji=EditText(this).apply{hint="Emoji (for example 😊🔥)";setText(current.emoji);maxLines=1}
+  val description=EditText(this).apply{hint="Accessibility description";setText(current.accessibilityText);maxLines=2}
+  fields.addView(emoji);fields.addView(description)
+  AlertDialog.Builder(this).setTitle("Sticker details").setView(fields)
+   .setNegativeButton("Cancel",null)
+   .setPositiveButton("Save"){_,_->runCatching{
+    StickerMetadataStore.write(sticker,StickerMetadata(emoji.text.toString(),description.text.toString()))
+    pack(dir)
+   }.onFailure{msg(it.message?:"Could not save sticker details")}}
+   .show()
+ }
+ fun exportStickerToGallery(sticker:File,share:Boolean){
+  if(!sticker.isFile){msg("Sticker file is missing");return}
+  work({
+   val values=android.content.ContentValues().apply{
+    put(MediaStore.MediaColumns.DISPLAY_NAME,sticker.name)
+    put(MediaStore.MediaColumns.MIME_TYPE,"image/webp")
+    put(MediaStore.MediaColumns.RELATIVE_PATH,android.os.Environment.DIRECTORY_PICTURES+"/SoundSticker Pro")
+    put(MediaStore.MediaColumns.IS_PENDING,1)
+   }
+   val uri=contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)
+    ?:error("Could not create a gallery item")
+   try{
+    val output=contentResolver.openOutputStream(uri,"w")?:error("Could not write gallery item")
+    sticker.inputStream().use{input->output.use{input.copyTo(it)}}
+    val ready=android.content.ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)}
+    contentResolver.update(uri,ready,null,null)
+    uri
+   }catch(error:Throwable){contentResolver.delete(uri,null,null);throw error}
+  }){uri->
+   if(share){
+    val intent=Intent(Intent.ACTION_SEND).apply{
+     type="image/webp"
+     putExtra(Intent.EXTRA_STREAM,uri)
+     clipData=ClipData.newUri(contentResolver,"SoundSticker Pro sticker",uri)
+     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    startActivity(Intent.createChooser(intent,"Share sticker"))
+   }else msg("Saved to Pictures/SoundSticker Pro")
+  }
+ }
  fun confirm(f:()->Unit){AlertDialog.Builder(this).setMessage("Delete permanently?").setNegativeButton("Cancel",null).setPositiveButton("Delete"){_,_->f()}.show()}
  fun name(f:(String)->Unit){
   val input=EditText(this)
