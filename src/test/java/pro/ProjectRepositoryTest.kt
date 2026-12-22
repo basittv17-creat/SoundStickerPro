@@ -5,6 +5,22 @@ import org.junit.Test
 import java.io.File
 
 class ProjectRepositoryTest {
+    @Test fun duplicationRejectsFullLayerAndAudioLimits() {
+        val full = (1..100).map { EditorLayer("text_$it", LayerKind.TEXT, "") }
+        try {
+            Layers.duplicate(full, full.first())
+            fail("Expected layer limit")
+        } catch (_: IllegalArgumentException) {}
+        val audio = (1..8).map { EditorLayer("audio_$it", LayerKind.AUDIO, "audio.opus") }
+        try {
+            Layers.duplicate(audio, audio.first())
+            fail("Expected audio layer limit")
+        } catch (_: IllegalArgumentException) {}
+        val duplicate = Layers.duplicate(full.take(1), full.first())
+        assertEquals(2, duplicate.size)
+        assertNotEquals(duplicate[0].id, duplicate[1].id)
+    }
+
     @Test fun persistsProjectsAndLayersOffline() {
         val root = createTempDir(prefix = "sound-projects")
         try {
