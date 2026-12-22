@@ -328,9 +328,12 @@ class Studio:Activity(){
     try{
      var tray:Bitmap?=null
      uris.forEachIndexed{index,uri->
+      val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+      contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,bounds)}
+      require(bounds.outWidth in 1..1024&&bounds.outHeight in 1..1024){"Image dimensions must not exceed 1024 × 1024"}
       val bitmap=contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it)}?:error("Could not decode image "+(index+1))
       try{
-       require(bitmap.width>0&&bitmap.height>0&&maxOf(bitmap.width,bitmap.height)<=1024){"Image dimensions are too large"}
+       require(bitmap.width>0&&bitmap.height>0){"Invalid sticker image"}
        val scaled=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888)
        val canvas=Canvas(scaled);canvas.drawColor(Color.TRANSPARENT)
        val factor=500f/maxOf(bitmap.width,bitmap.height)
