@@ -79,18 +79,51 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         val folder = dir(id)
         val file = File(folder, "project.properties")
         if (!file.isFile) return null
+
+        readProject(file, id)?.let { return it }
+
+        val backup = File(folder, "project.properties.bak")
+        val recovered = readProject(backup, id) ?: return null
+        runCatching { restoreBackup(backup, file) }
+        return recovered
+    }
+
+    private fun readProject(file: File, id: String): EditorProject? {
+        if (!file.isFile) return null
         return runCatching {
-            val p = Properties()
-            file.inputStream().use(p::load)
-            val count = p.getProperty("layer.count", "0").toInt()
+            val properties = Properties()
+            file.inputStream().use(properties::load)
+            val count = properties.getProperty("layer.count", "0").toInt()
             require(count in 0..100) { "Invalid project layer count" }
-            val layers = (0 until count).map { i -> readLayer(p, "layer.$i.") }
+            val layers = (0 until count).map { index ->
+                readLayer(properties, "layer.$index.")
+            }
             validateLayers(layers)
-            val name = p.getProperty("name", "Untitled project").take(80)
-            val updated = p.getProperty("updatedAt", "0").toLong()
-            val canvasColor = p.getProperty("canvasColor", "0").toIntOrNull() ?: 0
+            val name = properties.getProperty("name", "Untitled project").trim().take(80)
+            require(name.isNotBlank()) { "Project name is missing" }
+            val updated = properties.getProperty("updatedAt", "0").toLong()
+            require(updated >= 0L) { "Invalid project timestamp" }
+            val canvasColor = properties.getProperty("canvasColor", "0").toIntOrNull() ?: 0
             EditorProject(id, name, updated, layers, canvasColor)
         }.getOrNull()
+    }
+
+    private fun restoreBackup(backup: File, destination: File) {
+        val staged = File(destination.parentFile, destination.name + ".restore.tmp")
+        try {
+            FileOutputStream(staged).use { output ->
+                backup.inputStream().use { input -> input.copyTo(output) }
+                output.flush()
+                output.fd.sync()
+            }
+            try {
+                Files.move(staged.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(staged.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (staged.exists()) staged.delete()
+        }
     }
 
     @Synchronized
@@ -301,12 +334,28 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
 
     private fun atomicProperties(target: File, properties: Properties) {
         val temp = File(target.parentFile, target.name + ".tmp")
+        val backup = File(target.parentFile, target.name + ".bak")
+        val backupTemp = File(target.parentFile, target.name + ".bak.tmp")
         try {
             FileOutputStream(temp).use { stream ->
                 properties.store(stream, "SoundSticker Pro offline data")
                 stream.flush()
                 stream.fd.sync()
             }
+
+            if (target.isFile) {
+                FileOutputStream(backupTemp).use { output ->
+                    target.inputStream().use { input -> input.copyTo(output) }
+                    output.flush()
+                    output.fd.sync()
+                }
+                try {
+                    Files.move(backupTemp.toPath(), backup.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                    Files.move(backupTemp.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+
             try {
                 Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
@@ -314,6 +363,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
             }
         } finally {
             if (temp.exists()) temp.delete()
+            if (backupTemp.exists()) backupTemp.delete()
         }
     }
 }

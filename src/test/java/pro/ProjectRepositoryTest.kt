@@ -126,6 +126,44 @@ class ProjectRepositoryTest {
         } finally { root.deleteRecursively() }
     }
 
+    @Test fun recoversProjectFromLastValidBackupWhenCurrentFileIsCorrupt() {
+        val root = createTempDir(prefix = "sound-project-recovery")
+        try {
+            val repo = ProjectRepository(root)
+            val project = repo.create("Recover me", "recovery")
+            val firstLayer = EditorLayer("first", LayerKind.TEXT, "", text = "Last valid state")
+            val latestLayer = EditorLayer("latest", LayerKind.TEXT, "", text = "Newer state")
+
+            repo.updateLayers(project.id, listOf(firstLayer))
+            repo.updateLayers(project.id, listOf(latestLayer))
+
+            val projectFile = File(File(root, project.id), "project.properties")
+            projectFile.writeText("layer.count=invalid\\n")
+
+            val recovered = ProjectRepository(root).load(project.id)
+
+            assertNotNull(recovered)
+            assertEquals(listOf(firstLayer), recovered!!.layers)
+            assertTrue(File(projectFile.parentFile, "project.properties.bak").isFile)
+            assertEquals(listOf(firstLayer), ProjectRepository(root).load(project.id)!!.layers)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun doesNotUseCorruptBackupWhenNoValidProjectFileExists() {
+        val root = createTempDir(prefix = "sound-project-no-recovery")
+        try {
+            val folder = File(root, "broken").apply { mkdirs() }
+            File(folder, "project.properties").writeText("layer.count=invalid\\n")
+            File(folder, "project.properties.bak").writeText("layer.count=also-invalid\\n")
+
+            assertNull(ProjectRepository(root).load("broken"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun rejectsUnsupportedTextStyleValues() {
         val root=createTempDir(prefix="sound-project-style-validation")
         try {
