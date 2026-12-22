@@ -24,7 +24,8 @@ object Sound {
         val linked = layers.firstOrNull { it.id == l.linked }
         val from = l.start + (linked?.start ?: 0)
         val window = linked?.length?.takeIf { it > 0 } ?: StickerRules.MAX_CLIP_MS
-        val length = minOf(l.length.takeIf { it > 0 } ?: window, window - l.delay)
+        val length = minOf(l.length.takeIf { it > 0 } ?: window, window - l.delay,
+            StickerRules.MAX_SOURCE_MS - from)
         require(length > 0 && from < StickerRules.MAX_SOURCE_MS)
         return Slice(from, length, l.delay)
     }
@@ -99,7 +100,10 @@ object Ogg {
         val toc = packet[0].toInt() and 255
         val count = when (toc and 3) {
             0 -> 1
-            3 -> packet[1].toInt() and 63
+            3 -> {
+                require(packet.size >= 2)
+                packet[1].toInt() and 63
+            }
             else -> 2
         }
         val config = toc ushr 3
@@ -174,6 +178,8 @@ object Ogg {
                     when (seq) {
                         0 -> {
                             require(bytes.size >= 19 && String(bytes,0,8) == "OpusHead")
+                            require((bytes[8].toInt() and 255) in 1..15)
+                            require((bytes[9].toInt() and 255) in 1..2 && bytes[18].toInt() == 0)
                             skip = (bytes[10].toInt() and 255) + ((bytes[11].toInt() and 255) shl 8)
                         }
                         1 -> require(bytes.size >= 16 && String(bytes,0,8) == "OpusTags")
