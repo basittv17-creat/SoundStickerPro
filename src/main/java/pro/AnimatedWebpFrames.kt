@@ -183,10 +183,18 @@ class AnimatedWebpFrameSequence(file: File) : AutoCloseable {
 
     init { canvas.drawColor(document.backgroundColor) }
 
+    private fun reset() {
+        canvas.drawColor(document.backgroundColor, PorterDuff.Mode.SRC)
+        next = 0
+        displayed = null
+        frameEnd = 0L
+        lastTime = -1L
+    }
+
     fun frameAt(timeMs: Int): Bitmap {
         check(!closed) { "Animation sequence is closed" }
         val target = timeMs.toLong().coerceIn(0L, (document.durationMs - 1).coerceAtLeast(0).toLong())
-        require(target >= lastTime) { "Animation frames must be requested in chronological order" }
+        if (target < lastTime) reset()
         lastTime = target
 
         while (next < document.frames.size && (displayed == null || target >= frameEnd)) {
