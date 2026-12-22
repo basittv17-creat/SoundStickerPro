@@ -28,6 +28,21 @@ class MediaTest {
         assertThrows(IllegalArgumentException::class.java) { Webp.validate(ByteArray(500001),true) }
     }
 
+    @Test fun preservesAnimatedWebpBackgroundColor() {
+        val encoded = Webp.encode(listOf(120,180),0) { still }
+        val bytes = encoded.clone()
+        val marker = "ANIM".toByteArray()
+        val at = (0..bytes.size-marker.size).first { start ->
+            marker.indices.all { bytes[start+it] == marker[it] }
+        }
+        // ANIM stores the canvas background as BGRA, followed by the loop count.
+        bytes[at+8] = 0
+        bytes[at+9] = 0xff.toByte()
+        bytes[at+10] = 0
+        bytes[at+11] = 0xff.toByte()
+        assertEquals(0xff00ff00.toInt(),Webp.parse(bytes).backgroundColor)
+    }
+
     @Test fun trimsGainDelayEffectsAndSync() {
         val video = EditorLayer("v",LayerKind.VIDEO_FRAME,"clip",start=500,length=1000)
         val track = EditorLayer("s",LayerKind.AUDIO,"clip",start=30,linked="v",delay=200,volume=50)

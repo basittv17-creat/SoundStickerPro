@@ -7,7 +7,14 @@ import java.io.ByteArrayOutputStream
 object Webp {
     data class Frame(val x: Int, val y: Int, val width: Int, val height: Int, val ms: Int,
                      val flags: Int, val payload: ByteArray)
-    data class Info(val width: Int, val height: Int, val frames: List<Frame>, val loop: Int = 0) {
+    data class Info(
+        val width: Int,
+        val height: Int,
+        val frames: List<Frame>,
+        val loop: Int = 0,
+        /** ANIM background color encoded as Android ARGB. */
+        val backgroundColor: Int = 0
+    ) {
         val animated get() = frames.isNotEmpty()
         val duration get() = frames.sumOf { it.ms }
     }
@@ -85,7 +92,10 @@ object Webp {
             Frame(x,y,width,height,duration,flags,copyOfRange(p+16,p+chunk.size))
         }
         require(frames.size in 2..StickerRules.MAX_FRAMES)
-        Info(w,h,frames,num(anim.start+4,2)).also { require(it.duration <= StickerRules.MAX_CLIP_MS) }
+        val backgroundColor = (num(anim.start+3,1) shl 24) or
+            (num(anim.start+2,1) shl 16) or (num(anim.start+1,1) shl 8) or num(anim.start,1)
+        Info(w,h,frames,num(anim.start+4,2),backgroundColor)
+            .also { require(it.duration <= StickerRules.MAX_CLIP_MS) }
     }
 
     fun validate(bytes: ByteArray, animated: Boolean): Info {

@@ -76,37 +76,13 @@ class Video(file: File) : Closeable {
     override fun close() = reader.release()
 }
 
-/** Sequentially composite WebP subframes, honoring disposal and replacement flags. */
-class Animation(private val info: Webp.Info) : Closeable {
-    private val bitmap = Bitmap.createBitmap(info.width, info.height, Bitmap.Config.ARGB_8888)
-    private val canvas = Canvas(bitmap)
-    private var index = -1
-    private var end = 0
+/** Uses the same fully composited animation path for editor previews and exports. */
+class Animation(file: File) : Closeable {
+    private val sequence = AnimatedWebpFrameSequence(file)
 
-    fun frame(ms: Int): Bitmap {
-        while (ms >= end && index < info.frames.lastIndex) {
-            checkpoint()
-            if (index >= 0 && info.frames[index].flags and 1 != 0) clear(info.frames[index])
-            val current = info.frames[++index]
-            if (current.flags and 2 != 0) clear(current)
-            val bytes = Webp.still(current)
-            val part = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw UnsupportedMedia()
-            part.consumed {
-                require(it.width == current.width && it.height == current.height)
-                canvas.drawBitmap(it, current.x.toFloat(), current.y.toFloat(), null)
-            }
-            end += current.ms
-        }
-        return bitmap
-    }
+    fun frame(ms: Int): Bitmap = sequence.frameAt(ms)
 
-    private fun clear(frame: Webp.Frame) {
-        canvas.save()
-        canvas.clipRect(frame.x,frame.y,frame.x+frame.width,frame.y+frame.height)
-        canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-        canvas.restore()
-    }
-    override fun close() = bitmap.recycle()
+    override fun close() = sequence.close()
 }
 
 /** Resources belong to one render attempt, including every early size-limit exit. */
@@ -161,12 +137,14 @@ class Composition(private val layers: List<EditorLayer>) : Closeable {
 
     fun first(): Map<String,Bitmap> {
         val result = mutableMapOf<String, Bitmap>()
+        val temporary = mutableListOf<Bitmap>()
         try {
             for (layer in visible.filter { it.visual && it.kind != LayerKind.TEXT }) {
                 checkpoint()
                 val b = when {
                     layer.kind == LayerKind.STICKER && layer.motion ->
-                        animations.getOrPut(layer.source) { Animation(source(layer)) }.frame(0)
+                        animations.getOrPut(layer.source) { Animation(File(layer.source)) }
+                            .frame(0).also(temporary::add)
                     else -> still(layer)
                 }
                 val copy = b.copy(Bitmap.Config.ARGB_8888,false) ?: throw OutOfMemoryError()
@@ -177,6 +155,8 @@ class Composition(private val layers: List<EditorLayer>) : Closeable {
         } catch (failure: Throwable) {
             result.values.forEach { it.recycle() }
             throw failure
+        } finally {
+            temporary.forEach { if (!it.isRecycled) it.recycle() }
         }
     }
 
@@ -189,7 +169,7 @@ class Composition(private val layers: List<EditorLayer>) : Closeable {
             LayerPainter.draw(canvas,visible,null) { layer ->
                 when {
                     layer.kind == LayerKind.STICKER && layer.motion ->
-                        animations.getOrPut(layer.source) { Animation(source(layer)) }.frame(ms)
+                        animations.getOrPut(layer.source) { Animation(File(layer.source)) }.frame(ms).also(temporary::add)
                     layer.kind == LayerKind.VIDEO_FRAME && layer.motion ->
                         video(layer).frame(layer.start + minOf(ms,layer.length-1)).also(temporary::add)
                     else -> still(layer)

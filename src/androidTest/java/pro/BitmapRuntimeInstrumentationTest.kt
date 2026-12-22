@@ -97,6 +97,64 @@ class BitmapRuntimeInstrumentationTest {
     }
 
     @Test
+    fun projectCompositionHonorsAnimationBackgroundBlendAndDisposal() {
+        val encoded = animateFrameSequence(listOf(120, 180)) { index ->
+            Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply {
+                eraseColor(Color.TRANSPARENT)
+                val color = if (index == 0) Color.RED else Color.BLUE
+                for (y in 220..291) for (x in 220..291) setPixel(x, y, color)
+            }
+        }
+        val bytes = encoded.clone()
+        var at = 12
+        var frameIndex = 0
+        while (at + 8 <= bytes.size) {
+            val id = String(bytes, at, 4, Charsets.US_ASCII)
+            val size = (bytes[at + 4].toInt() and 255) or
+                ((bytes[at + 5].toInt() and 255) shl 8) or
+                ((bytes[at + 6].toInt() and 255) shl 16) or
+                ((bytes[at + 7].toInt() and 255) shl 24)
+            if (id == "ANIM") {
+                // Opaque green BGRA background.
+                bytes[at + 8] = 0
+                bytes[at + 9] = 0xff.toByte()
+                bytes[at + 10] = 0
+                bytes[at + 11] = 0xff.toByte()
+            } else if (id == "ANMF") {
+                // First frame blends and disposes to background; second frame blends.
+                bytes[at + 8 + 15] = if (frameIndex == 0) 1 else 0
+                frameIndex++
+            }
+            at += 8 + size + (size and 1)
+        }
+        assertEquals(2, frameIndex)
+        val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+            "composition-animation-" + System.nanoTime() + ".webp")
+        try {
+            file.writeBytes(bytes)
+            val layer = EditorLayer("animated", LayerKind.STICKER, file.path, fit = Fit.FIT, length = 300)
+            Composition(listOf(layer)).use { composition ->
+                val first = composition.render(0)
+                try {
+                    assertEquals(Color.GREEN, first.getPixel(0, 0))
+                    assertEquals(Color.RED, first.getPixel(256, 256))
+                } finally {
+                    first.recycle()
+                }
+                val second = composition.render(120)
+                try {
+                    assertEquals(Color.GREEN, second.getPixel(0, 0))
+                    assertEquals(Color.BLUE, second.getPixel(256, 256))
+                } finally {
+                    second.recycle()
+                }
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun exifRotatedJpegIsDisplayedWithCorrectOrientation() {
         val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
             "exif-" + System.nanoTime() + ".jpg")
