@@ -40,7 +40,6 @@ class ProjectCanvasView(
 
     fun updateLayers(next: List<EditorLayer>) {
         layers = next.toList()
-        val valid = layers.map { it.id }.toSet()
         bitmaps.keys.filterNot { id -> layers.any { it.id == id } }.forEach { id ->
             bitmaps.remove(id)?.recycle()
         }
@@ -61,7 +60,16 @@ class ProjectCanvasView(
                     retriever.release()
                 }
             } else {
-                BitmapFactory.decodeFile(file.path)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.path, bounds)
+                require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid project image" }
+                var sample = 1
+                while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > 768) sample *= 2
+                val options = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                BitmapFactory.decodeFile(file.path, options)
             }
         }.getOrNull() ?: return null
         bitmaps[layer.id] = decoded
