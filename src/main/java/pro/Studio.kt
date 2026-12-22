@@ -316,6 +316,7 @@ class Studio:Activity(){
    }
   }
   button("Add another sticker"){pendingPackId=d.name;pick(1,if(d.name.startsWith("v"))"video/*" else "image/*")}
+  button("Stop audio playback"){stopAudio()}
   button("Rename"){name{File(d,"title").writeText(it);pack(d)}}
   d.items().forEach{f->
    val iv=ImageView(this);body.addView(iv,-1,dp(156));show(iv,f)
@@ -589,6 +590,13 @@ class Studio:Activity(){
   }
  }
  fun stopRecording(){recorder?.let{r->recorder=null;runCatching{r.stop();snd=File(cacheDir,"voice.m4a")}.onFailure{msg("Recording too short")};r.release()}}
+ override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){
+  super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+  if(requestCode==4){
+   if(grantResults.firstOrNull()==android.content.pm.PackageManager.PERMISSION_GRANTED)msg("Microphone ready. Tap Record voice again.")
+   else msg("Microphone permission is needed only to record your voice.")
+  }
+ }
  override fun onStop(){stopRecording();player?.release();player=null;super.onStop()}
  override fun onBackPressed(){if(!busy){stopRecording();if(src!=null||body.getChildAt(0) !is ImageView)home()else finish()}}
 }
