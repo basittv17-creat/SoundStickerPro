@@ -171,14 +171,17 @@ class Studio:Activity(){
   runCatching{
    require(media.usableSpace>file.length()+2L*1024*1024){"Not enough free storage for project audio"}
    file.copyTo(dest,true)
+   val oldAudio=p.layers.filter{it.kind==LayerKind.AUDIO}.map{File(it.source)}
    val layers=p.layers.filterNot{it.kind==LayerKind.AUDIO}+
     EditorLayer("audio_"+System.currentTimeMillis(),LayerKind.AUDIO,dest.absolutePath)
-   projectRepo.updateLayers(id,layers);openProject(id)
+   projectRepo.updateLayers(id,layers)
+   oldAudio.forEach{it.delete()}
+   openProject(id)
   }.onFailure{dest.delete();msg(it.message?:"Audio import failed")}
  }
  fun exportProject(id:String,canvasView:ProjectCanvasView){
   val p=projectRepo.load(id)?:return
-  val audioLayer=p.layers.lastOrNull{it.kind==LayerKind.AUDIO}
+  val audioLayer=p.layers.lastOrNull{it.kind==LayerKind.AUDIO&&it.visible}
   val imageLayers=p.layers.filter{it.visible&&it.kind!=LayerKind.AUDIO}
   if(imageLayers.isEmpty()){msg("Add an image, video frame or text layer first");return}
   val bitmap=runCatching{canvasView.renderToBitmap(512)}.getOrElse{msg(it.message?:"Could not render project");return}
@@ -192,6 +195,7 @@ class Studio:Activity(){
     }while(output.length()>StickerRules.MAX_STATIC_WEBP_BYTES&&quality>=10)
     require(output.length()<=StickerRules.MAX_STATIC_WEBP_BYTES){"Project image is larger than WhatsApp's sticker limit"}
    }finally{bitmap.recycle()}
+   output.sound().delete()
    if(audioLayer!=null){
     val source=File(audioLayer.source)
     require(source.isFile){"Project audio file is missing"}
