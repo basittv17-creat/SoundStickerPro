@@ -11,6 +11,10 @@ class UiTextTest {
         assertEquals("अगला", UiText.translate("Next", "hi"))
         assertEquals("مینو", UiText.translate("Menu", "ur"))
         assertEquals("मेन्यू", UiText.translate("Menu", "hi"))
+        assertEquals("مکمل", UiText.translate("Finish", "ur"))
+        assertEquals("समाप्त", UiText.translate("Finish", "hi"))
+        assertEquals("میرے اسٹیکرز", UiText.translate("My stickers", "ur"))
+        assertEquals("मेरे स्टिकर", UiText.translate("My stickers", "hi"))
         assertEquals("تبدیلیاں خودکار طور پر محفوظ ہو جاتی ہیں", UiText.translate("Changes are saved automatically", "ur"))
         assertEquals("सभी बदलाव अपने आप सेव होते हैं", UiText.translate("Changes are saved automatically", "hi"))
     }
