@@ -91,3 +91,5 @@ Media lifecycle cleanup now stops any active voice recording and audio playback 
 Android instrumentation smoke tests are now present for a real Android WebP encode/decode round-trip with transparency and project metadata persistence across repository recreation. CI compiles the androidTest Kotlin source, but does not claim to run it; execute it on an emulator or physical device before release.
 
 The device instrumentation suite also exercises the full animated WebP encoder → RIFF parser → Android BitmapFactory decoder round-trip, asserting source frame count, frame durations and transparent pixels. It is compiled by CI but must be run on a physical Android device or emulator before the corresponding release checks can be marked complete.
+
+The Android instrumentation suite also verifies EXIF orientation on a real JPEG file by writing a 90-degree orientation tag and confirming the transformed bitmap dimensions. This remains compiled-only in CI until the instrumentation suite is run on a connected Android device or emulator.

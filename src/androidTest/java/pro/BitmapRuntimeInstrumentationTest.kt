@@ -3,6 +3,7 @@ package pro
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -91,6 +92,36 @@ class BitmapRuntimeInstrumentationTest {
                 }
             }
         } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun exifRotatedJpegIsDisplayedWithCorrectOrientation() {
+        val file = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
+            "exif-" + System.nanoTime() + ".jpg")
+        val source = Bitmap.createBitmap(160, 80, Bitmap.Config.ARGB_8888)
+        try {
+            source.eraseColor(Color.RED)
+            file.outputStream().use { output ->
+                assertTrue(source.compress(Bitmap.CompressFormat.JPEG, 95, output))
+            }
+            ExifInterface(file).apply {
+                setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+                saveAttributes()
+            }
+
+            val decoded = BitmapFactory.decodeFile(file.path)
+            assertNotNull("Camera JPEG could not be decoded", decoded)
+            val oriented = ImageOrientation.apply(file, decoded!!)
+            try {
+                assertEquals("EXIF rotation should swap the displayed dimensions", 80, oriented.width)
+                assertEquals(160, oriented.height)
+            } finally {
+                oriented.recycle()
+            }
+        } finally {
+            source.recycle()
             file.delete()
         }
     }
