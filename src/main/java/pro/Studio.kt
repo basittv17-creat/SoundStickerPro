@@ -6,6 +6,7 @@ import android.graphics.drawable.*
 import android.media.*
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.*
 import android.widget.*
 import java.io.File
@@ -23,6 +24,7 @@ class Studio:Activity(){
  var busy=false
  var preview:ImageView?=null
  var activeProjectId:String?=null
+ var pendingPackId:String?=null
  private val projectRepo by lazy{ProjectRepository(File(filesDir,"projects"))}
  fun dp(n:Int)=(resources.displayMetrics.density*n).toInt()
  fun t(en:String,ur:String,hi:String)=when(resources.configuration.locales[0].language){"ur"->ur;"hi"->hi;else->en}
@@ -57,7 +59,7 @@ class Studio:Activity(){
   root.addView(ScrollView(this).apply{addView(body)})
   setContentView(root)
   cacheDir.listFiles().orEmpty().filter{it.isFile && System.currentTimeMillis()-it.lastModified()>24L*60*60*1000}.forEach{it.delete()}
-  home();updates(false)
+  home();if(!prefs.getBoolean("onboarding_complete",false))showTutorial(true);updates(false)
  }
  fun menu(){
   dialog("SoundSticker Pro",listOf("Language · زبان · भाषा",t("Privacy policy","رازداری","गोपनीयता"),t("Check for updates","اپ ڈیٹ چیک کریں","अपडेट देखें"),"How to use","Home")){
@@ -65,7 +67,7 @@ class Studio:Activity(){
     0->dialog("Language",listOf("System","English","اردو","हिन्दी")){i->prefs.edit().putString("lang",listOf("","en","ur","hi")[i]).apply();recreate()}
     1->AlertDialog.Builder(this).setTitle("Privacy").setMessage("Media and recordings are processed locally. Nothing is uploaded to a SoundSticker Pro server. Only packs you choose are handed to WhatsApp. Google Play handles update checks. Delete packs here or clear app data to remove local projects. Copies shared elsewhere remain there.").setPositiveButton("Read full policy"){_,_->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/basittv17-creat/SoundStickerPro/blob/main/PRIVACY_POLICY.md")))}.setNegativeButton("Close",null).show()
     2->updates(true)
-    3->msg("Pick media, preview, save three stickers of the same type, then add the pack.")
+    3->showTutorial(false)
     else->home()
    }
   }
@@ -90,7 +92,7 @@ class Studio:Activity(){
   }
  }
  fun home(){
-  clear();src=null;snd=null
+  clear();src=null;snd=null;pendingPackId=null
   body.addView(ImageView(this).apply{setImageDrawable(applicationInfo.loadIcon(packageManager))},-1,dp(106))
   label(t("Create a sound sticker","آواز والا اسٹیکر بنائیں","आवाज़ वाला स्टिकर बनाएँ"),21f)
   button(t("Video to sticker","ویڈیو سے اسٹیکر","वीडियो से स्टिकर")){pick(1,"video/*")}
