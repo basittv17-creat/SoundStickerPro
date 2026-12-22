@@ -96,7 +96,7 @@ private fun decode(file: File, slice: Sound.Slice): Pair<ShortArray,Int> {
                 if (!ended) {
                     val i = decoder.dequeueInputBuffer(5000)
                     if (i >= 0) {
-                        val input = checkNotNull(decoder.getInputBuffer(i))
+                        val input = checkNotNull(decoder.getInputBuffer(i)).apply { clear() }
                         val t = extractor.sampleTime
                         ended = t < 0 || t >= stop
                         val n = if (ended) 0 else {
@@ -162,15 +162,17 @@ private fun encode(mix: IntArray, length: Int): ByteArray {
         var idle = 0
         var ended = false
         var bytes = 0
+        var iterations = 0
         // Feed a short tail of silence so encoder delay can be removed sample-accurately.
         val padded = ((length+960+959)/960)*960
         while (true) {
             checkpoint()
-            if (++idle > 500) throw InvalidSound()
+            if (++idle > 500 || ++iterations > 30000) throw InvalidSound()
             if (!ended) {
                 val i = encoder.dequeueInputBuffer(5000)
                 if (i >= 0) {
-                    val buffer = checkNotNull(encoder.getInputBuffer(i)).order(ByteOrder.nativeOrder())
+                    val buffer = checkNotNull(encoder.getInputBuffer(i)).apply { clear() }.order(ByteOrder.nativeOrder())
+                    require(buffer.remaining() >= 2)
                     val n = minOf(960,padded-at,buffer.remaining()/2)
                     repeat(n) {
                         val value = if (at+it < length) mix[at+it] else 0
@@ -185,7 +187,7 @@ private fun encode(mix: IntArray, length: Int): ByteArray {
             val j = encoder.dequeueOutputBuffer(info,5000)
             if (j == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 encoder.outputFormat.getByteBuffer("csd-0")?.duplicate()?.let { head ->
-                    if (head.remaining() >= 19) skip = head.order(ByteOrder.LITTLE_ENDIAN).getShort(10).toInt() and 65535
+                    if (head.remaining() >= 19) skip = head.order(ByteOrder.LITTLE_ENDIAN).getShort(head.position()+10).toInt() and 65535
                 }
             }
             if (j < 0) continue
