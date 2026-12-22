@@ -345,7 +345,13 @@ class Studio:Activity(){
   clear();label(File(d,"title").readText(),22f)
   if(d.items().size<3)label("Save at least 3 stickers to export") else for(pkg in listOf("com.whatsapp","com.whatsapp.w4b")){
    button(if(pkg.endsWith("w4b"))"Add to WhatsApp Business" else "Add to WhatsApp"){
+    try {
     startActivity(Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").setPackage(pkg).putExtra("sticker_pack_id",d.name).putExtra("sticker_pack_name",File(d,"title").readText()).putExtra("sticker_pack_authority",packageName+".packs"))
+    } catch (e:ActivityNotFoundException) {
+     msg(t("Compatible WhatsApp app is not installed","مطابقت رکھنے والی واٹس ایپ انسٹال نہیں ہے","संगत WhatsApp ऐप इंस्टॉल नहीं है"))
+    } catch (e:SecurityException) {
+     msg(t("WhatsApp could not open this sticker pack","واٹس ایپ یہ اسٹیکر پیک نہیں کھول سکی","WhatsApp इस स्टिकर पैक को नहीं खोल सका"))
+    }
    }
   }
   button("Add another sticker"){pendingPackId=d.name;pick(1,if(d.name.startsWith("v"))"video/*" else "image/*")}
