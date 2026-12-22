@@ -67,3 +67,5 @@ The project is not yet certified as release-ready. The Master Command CI workflo
 
 ### Image orientation
 Project thumbnails and project-canvas image layers now read EXIF orientation metadata before rendering. This corrects rotated or mirrored camera photos without modifying the original imported file. Missing or unsupported EXIF metadata safely falls back to the image's stored orientation.
+
+Project-owned media and completed sticker/audio exports also use staged, size-checked file publication. Incomplete copies therefore remain temporary files instead of appearing as finished project assets or pack stickers.

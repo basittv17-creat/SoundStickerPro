@@ -11,6 +11,50 @@ import java.io.IOException
 
 class StorageGuardTest {
     @Test
+    fun copiesLocalFileThroughStagedPublication() {
+        val folder = createTempDir(prefix = "storage-file-copy-")
+        val source = File(folder, "source.bin")
+        val destination = File(folder, "destination.bin")
+        try {
+            val expected = ByteArray(8192) { (it % 239).toByte() }
+            source.writeBytes(expected)
+            destination.writeBytes("old".toByteArray())
+
+            val copied = StorageGuard.copyFile(source, destination, expected.size.toLong(), 0L)
+
+            assertEquals(expected.size.toLong(), copied)
+            assertArrayEquals(expected, destination.readBytes())
+            assertTrue(folder.listFiles().orEmpty().none { it.extension == "part" })
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rejectsOversizedLocalFileWithoutReplacingDestination() {
+        val folder = createTempDir(prefix = "storage-file-copy-")
+        val source = File(folder, "source.bin")
+        val destination = File(folder, "destination.bin")
+        val previous = "previous complete file".toByteArray()
+        try {
+            source.writeBytes(ByteArray(32))
+            destination.writeBytes(previous)
+
+            try {
+                StorageGuard.copyFile(source, destination, 16L, 0L)
+                throw AssertionError("Oversized local file should be rejected")
+            } catch (_: IOException) {
+                // Expected: the prior destination is not changed.
+            }
+
+            assertArrayEquals(previous, destination.readBytes())
+            assertTrue(folder.listFiles().orEmpty().none { it.extension == "part" })
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
     fun acceptsExactStorageBoundaryAndRejectsInsufficientReserve() {
         assertTrue(StorageGuard.hasSpace(12L, 7L, 5L))
         assertFalse(StorageGuard.hasSpace(11L, 7L, 5L))

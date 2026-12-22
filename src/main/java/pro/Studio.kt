@@ -184,12 +184,12 @@ class Studio:Activity(){
     val suffix=if(source.name=="clip")".mp4" else if(source.name=="photo")".webp" else "."+source.extension
     require(media.usableSpace>source.length()+2L*1024*1024){"Not enough free storage for this project"}
     val copy=File(media,"source"+suffix)
-    source.copyTo(copy,true)
+    StorageGuard.copyFile(source,copy,source.length())
     val layers=mutableListOf(EditorLayer("media",if(source.name=="clip")LayerKind.VIDEO_FRAME else LayerKind.IMAGE,copy.absolutePath))
     snd?.takeIf{it.isFile}?.let{sound->
      require(media.usableSpace>sound.length()+2L*1024*1024){"Not enough free storage for project audio"}
      val audio=File(media,"voice."+if(sound.extension.isBlank())"m4a" else sound.extension)
-     sound.copyTo(audio,true);layers+=EditorLayer("audio",LayerKind.AUDIO,audio.absolutePath)
+     StorageGuard.copyFile(sound,audio,sound.length());layers+=EditorLayer("audio",LayerKind.AUDIO,audio.absolutePath)
     }
     projectRepo.updateLayers(p.id,layers)
     openProject(p.id)
@@ -234,7 +234,7 @@ class Studio:Activity(){
   val dest=File(media,"voice_"+System.currentTimeMillis()+"."+ext)
   runCatching{
    require(media.usableSpace>file.length()+2L*1024*1024){"Not enough free storage for project audio"}
-   file.copyTo(dest,true)
+   StorageGuard.copyFile(file,dest,file.length())
    val layers=p.layers.filterNot{it.kind==LayerKind.AUDIO}+
     EditorLayer("audio_"+System.currentTimeMillis(),LayerKind.AUDIO,dest.absolutePath)
    projectRepo.updateLayers(id,layers)
@@ -281,13 +281,13 @@ class Studio:Activity(){
     val media=File(File(File(filesDir,"projects"),project.id),"media").apply{mkdirs()}
     require(media.usableSpace>rendered.length()+2L*1024*1024){"Not enough free storage for this project"}
     val image=File(media,"sticker.webp")
-    rendered.copyTo(image,true)
+    StorageGuard.copyFile(rendered,image,rendered.length())
     val layers=mutableListOf(EditorLayer("rendered",LayerKind.IMAGE,image.absolutePath))
     val sound=rendered.sound()
     if(sound.isFile){
      require(media.usableSpace>sound.length()+2L*1024*1024){"Not enough free storage for project audio"}
      val audio=File(media,"voice.opus")
-     sound.copyTo(audio,true)
+     StorageGuard.copyFile(sound,audio,sound.length())
      layers+=EditorLayer("audio",LayerKind.AUDIO,audio.absolutePath)
     }
     projectRepo.updateLayers(project.id,layers)
@@ -301,7 +301,7 @@ class Studio:Activity(){
   val dest=File(media,"layer_"+System.currentTimeMillis()+if(video)".mp4" else ".webp")
   runCatching{
    require(media.usableSpace>file.length()+2L*1024*1024){"Not enough free storage for this layer"}
-   file.copyTo(dest,true)
+   StorageGuard.copyFile(file,dest,file.length())
    val layer=EditorLayer("layer_"+System.currentTimeMillis(),if(video)LayerKind.VIDEO_FRAME else LayerKind.IMAGE,dest.absolutePath)
    projectRepo.updateLayers(id,p.layers+layer);openProject(id)
   }.onFailure{dest.delete();msg(it.message?:"Import failed")}
@@ -738,7 +738,7 @@ class Studio:Activity(){
      try{m.setDataSource(f.path);out.writeBytes(animate(ms){i->draw(m.getScaledFrameAtTime((from+i)*1000L,MediaMetadataRetriever.OPTION_CLOSEST,512,512)!!)})}finally{m.release()}
     }else if(animated){
      require(f.length()<=500000 && String(f.readBytes(),0,4)=="RIFF" && BitmapFactory.decodeFile(f.path)?.let{it.width==512&&it.height==512}==true){"Choose a 512px animated WebP under 500 KB"}
-     f.copyTo(out,true)
+     StorageGuard.copyFile(f,out,StickerRules.MAX_ANIMATED_WEBP_BYTES)
     }else{
      val bmp=draw(ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)){d,info,_->d.allocator=ImageDecoder.ALLOCATOR_SOFTWARE;d.setTargetSampleSize((maxOf(info.size.width,info.size.height)/768).coerceAtLeast(1))})
      for(q in 90 downTo 10 step 10){out.writeBytes(bmp.webp(q));if(out.length()<=100000)break}
@@ -764,9 +764,9 @@ class Studio:Activity(){
    d.mkdirs()
    val dest=File(d,System.currentTimeMillis().toString()+".webp")
    try{
-    out.copyTo(dest)
+    StorageGuard.copyFile(out,dest,if(animated)StickerRules.MAX_ANIMATED_WEBP_BYTES else StickerRules.MAX_STATIC_WEBP_BYTES)
     if(out.sound().isFile){
-     out.sound().copyTo(dest.sound())
+     StorageGuard.copyFile(out.sound(),dest.sound(),StickerRules.MAX_SOUND_BYTES)
      val soundDuration=StickerAssetInspector.opusDurationMs(dest.sound())?:error("Sticker sound is not a valid Ogg Opus file")
      require(StickerRules.isValidSoundFile(dest.sound(),soundDuration)){"Sticker sound exceeds WhatsApp limits"}
     }

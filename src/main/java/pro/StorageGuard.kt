@@ -37,10 +37,14 @@ object StorageGuard {
         input: InputStream,
         destination: File,
         maxBytes: Long,
-        reserveBytes: Long = DEFAULT_RESERVE_BYTES
+        reserveBytes: Long = DEFAULT_RESERVE_BYTES,
+        expectedBytes: Long? = null
     ): Long {
         require(maxBytes > 0L) { "Import size limit must be positive" }
         require(reserveBytes >= 0L) { "Storage reserve cannot be negative" }
+        require(expectedBytes == null || expectedBytes in 1L..maxBytes) {
+            "Expected file size must be within the import size limit"
+        }
 
         val parent = destination.absoluteFile.parentFile
             ?: throw IOException("The destination folder is unavailable")
@@ -72,6 +76,9 @@ object StorageGuard {
                     total += count
                 }
                 if (total == 0L) throw IOException("Selected file is empty")
+                if (expectedBytes != null && total != expectedBytes) {
+                    throw IOException("Source file changed while it was being copied")
+                }
                 output.flush()
                 output.fd.sync()
             }
@@ -86,6 +93,23 @@ object StorageGuard {
             return total
         } finally {
             if (!published) staged.delete()
+        }
+    }
+
+    /** Copies an existing local file using the same staged, size-checked publication path. */
+    @Throws(IOException::class, InterruptedException::class)
+    fun copyFile(
+        source: File,
+        destination: File,
+        maxBytes: Long,
+        reserveBytes: Long = DEFAULT_RESERVE_BYTES
+    ): Long {
+        if (!source.isFile) throw IOException("Source file is unavailable")
+        val expectedBytes = source.length()
+        if (expectedBytes <= 0L) throw IOException("Source file is empty")
+        if (expectedBytes > maxBytes) throw IOException("Source file exceeds the supported size limit")
+        return source.inputStream().use { input ->
+            copy(input, destination, maxBytes, reserveBytes, expectedBytes)
         }
     }
 }
