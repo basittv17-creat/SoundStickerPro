@@ -153,7 +153,7 @@ class Studio:Activity(){
  fun projectGallery(){
   clear();activeProjectId=null
   label("My Projects",22f)
-  button("New blank project"){name{title->runCatching{val project=projectRepo.create(title);openProject(project.id)}.onFailure{msg(it.message?:"Could not create project")}}}
+  button(t("New blank project","نیا خالی پروجیکٹ","नया खाली प्रोजेक्ट")){name{title->runCatching{val project=projectRepo.create(title);openProject(project.id)}.onFailure{msg(it.message?:"Could not create project")}}}
   val projects=projectRepo.list()
   if(projects.isEmpty())label("No saved projects yet. Import media, edit it, then save as a project.")
   projects.forEach{p->
@@ -168,7 +168,7 @@ class Studio:Activity(){
    button("Rename · "+p.name){name{projectRepo.rename(p.id,it);projectGallery()}}
    button("Delete · "+p.name){confirm{projectRepo.delete(p.id);projectGallery()}}
   }
-  button("Home"){home()}
+  button(t("Home","ہوم","होम")){home()}
  }
  fun createProjectFromCurrent(){
   val source=src?:run{msg("Choose media first");return}
@@ -201,16 +201,16 @@ class Studio:Activity(){
   val visible=p.layers.filter{it.visible}
   val canvasView=ProjectCanvasView(this,p.layers){updated->runCatching{projectRepo.updateLayers(id,updated)}.onFailure{msg(it.message?:"Could not save layer position")}}
   body.addView(canvasView,LinearLayout.LayoutParams(-1,dp(340)))
-  visible.filter{it.kind==LayerKind.AUDIO}.forEach{layer->button("Play project audio"){play(File(layer.source))}}
-  button("Add text layer"){addProjectText(id)}
-  button("Import image or video layer"){activeProjectId=id;pickProjectMedia()}
-  button("Add or replace voice audio"){activeProjectId=id;pick(2,"*/*")}
-  button("Layers manager"){layerManager(id)}
-  button("Undo"){projectRepo.undo(id);openProject(id)}
-  button("Redo"){projectRepo.redo(id);openProject(id)}
-  button("Export project as sticker"){exportProject(id,canvasView)}
-  button("Rename project"){name{projectRepo.rename(id,it);openProject(id)}}
-  button("Home"){activeProjectId=null;home()}
+  visible.filter{it.kind==LayerKind.AUDIO}.forEach{layer->button(t("Play project audio","پروجیکٹ کی آواز چلائیں","प्रोजेक्ट ऑडियो चलाएँ")){play(File(layer.source))}}
+  button(t("Add text layer","متن کی لیئر شامل کریں","टेक्स्ट लेयर जोड़ें")){addProjectText(id)}
+  button(t("Import image or video layer","تصویر یا ویڈیو لیئر شامل کریں","इमेज या वीडियो लेयर आयात करें")){activeProjectId=id;pickProjectMedia()}
+  button(t("Add or replace voice audio","آواز شامل یا تبدیل کریں","आवाज़ जोड़ें या बदलें")){activeProjectId=id;pick(2,"*/*")}
+  button(t("Layers manager","لیئر مینیجر","लेयर मैनेजर")){layerManager(id)}
+  button(t("Undo","واپس کریں","पूर्ववत करें")){projectRepo.undo(id);openProject(id)}
+  button(t("Redo","دوبارہ کریں","फिर से करें")){projectRepo.redo(id);openProject(id)}
+  button(t("Export project as sticker","پروجیکٹ بطور اسٹیکر محفوظ کریں","प्रोजेक्ट को स्टिकर में निर्यात करें")){exportProject(id,canvasView)}
+  button(t("Rename project","پروجیکٹ کا نام بدلیں","प्रोजेक्ट का नाम बदलें")){name{projectRepo.rename(id,it);openProject(id)}}
+  button(t("Home","ہوم","होम")){activeProjectId=null;home()}
  }
  fun pickProjectMedia(){
   val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
@@ -298,7 +298,7 @@ class Studio:Activity(){
  }
  fun addProjectText(id:String){
   val input=EditText(this).apply{hint="Enter text or emoji"}
-  AlertDialog.Builder(this).setTitle("New text layer").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Add"){_,_->
+  AlertDialog.Builder(this).setTitle(t("New text layer","نئی ٹیکسٹ لیئر","नई टेक्स्ट लेयर")).setView(input).setNegativeButton(t("Cancel","منسوخ","रद्द करें"),null).setPositiveButton(t("Add","شامل کریں","जोड़ें")){_,_->
    val p=projectRepo.load(id)?:return@setPositiveButton
    if(p.layers.size>=100){msg("A project can contain at most 100 layers");return@setPositiveButton}
    val layer=EditorLayer("text_"+System.currentTimeMillis(),LayerKind.TEXT,"",text=input.text.toString().take(300))
