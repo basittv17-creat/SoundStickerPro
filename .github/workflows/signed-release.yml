@@ -1,4 +1,5 @@
 name: SoundSticker Pro Signed Release (AAB + APK)
+# Re-run signed release after owner updated KEY_ALIAS to the keystore's actual alias.
 
 on:
   workflow_dispatch:
