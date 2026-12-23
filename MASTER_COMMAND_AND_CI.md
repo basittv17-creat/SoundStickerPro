@@ -565,3 +565,21 @@ The first CI run for the preview implementation identified three Kotlin compile 
 - The new-pack creation task declared its generated pack ID inside the background task but read the Activity's nullable `packId` field in the completion callback. Return the generated non-null pack ID from the task and use that returned value to save the sticker.
 
 These are compile-time wiring issues only. Keep the preview/persistence design, fix the references, and require a new exact-SHA Master Command CI pass before APK packaging.
+
+
+---
+
+## 12. Signed release artifacts — upload-key signing
+
+The repository now supports a dedicated GitHub Actions workflow at `.github/workflows/signed-release.yml` to produce both a signed Release Android App Bundle (AAB) and a signed Release APK.
+
+Required repository Actions secrets:
+- `KEYSTORE_BASE64`: Base64-encoded JKS/keystore file.
+- `KEY_ALIAS`: exact alias containing the private key.
+- `KEY_PASSWORD`: private-key password. In this project the workflow also uses this value as the keystore/store password, because the owner confirmed both passwords are identical.
+
+The workflow decodes the keystore only on the ephemeral GitHub runner, validates the alias with `keytool` and requires `PrivateKeyEntry`, runs source tests/compilation/lint, builds `bundleRelease` and `assembleRelease`, verifies the AAB signature with `jarsigner` and APK signature with `apksigner`, uploads both files as `SoundStickerPro-Signed-Release`, and removes the temporary key file.
+
+Never commit the keystore or passwords. Do not print secret values or certificate private material in logs. A successful workflow proves that the configured keystore and alias can sign the produced artifacts; it does not by itself prove that this certificate matches the Play Console's registered upload key. Compare the certificate SHA-256 fingerprint with Play Console > Setup > App integrity > Upload key certificate before uploading. If Play App Signing is enabled, Google retains the app-signing key and the locally held upload key signs uploads.
+
+Workflow URL: https://github.com/basittv17-creat/SoundStickerPro/actions/workflows/signed-release.yml
