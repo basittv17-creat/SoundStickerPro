@@ -94,6 +94,31 @@ jobs:
             echo "::error::The configured alias exists but is not a PrivateKeyEntry; it cannot sign the app."
             exit 1
           fi
+
+          keytool -exportcert \
+            -keystore "$RUNNER_TEMP/soundsticker-upload.jks" \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -alias "$KEY_ALIAS" \
+            -file "$RUNNER_TEMP/upload-certificate.der"
+
+          CERT_TEXT="$(openssl x509 -inform DER -in "$RUNNER_TEMP/upload-certificate.der" -noout -text)"
+          if ! grep -q "Public Key Algorithm: rsaEncryption" <<< "$CERT_TEXT" ||
+             ! grep -Eq 'Public-Key: \((2048|[3-9][0-9]{3,}) bit\)' <<< "$CERT_TEXT"; then
+            echo "::error::Google Play upload certificates must use RSA 2048 bits or stronger. Replace this key only through the official Play upload-key reset process."
+            exit 1
+          fi
+
+          CERT_FINGERPRINT="$(openssl x509 -inform DER -in "$RUNNER_TEMP/upload-certificate.der" -noout -fingerprint -sha256 | cut -d= -f2)"
+          echo "Upload certificate SHA-256 (compare with Play Console > App integrity > Upload key certificate): $CERT_FINGERPRINT"
+
+          CERT_NOT_AFTER="$(openssl x509 -inform DER -in "$RUNNER_TEMP/upload-certificate.der" -noout -enddate | cut -d= -f2)"
+          CERT_NOT_AFTER_EPOCH="$(date -u -d "$CERT_NOT_AFTER" +%s)"
+          REQUIRED_CERT_END_EPOCH="$(date -u -d '2033-10-23 00:00:00 UTC' +%s)"
+          if (( CERT_NOT_AFTER_EPOCH <= REQUIRED_CERT_END_EPOCH )); then
+            echo "::error::Upload certificate validity must end after 22 October 2033. Current certificate end date: $CERT_NOT_AFTER"
+            exit 1
+          fi
+          echo "Upload certificate algorithm, key size and validity period meet Android release signing requirements."
           # Prove that KEY_PASSWORD can unlock and use the private key, not just read its certificate.
           if ! keytool -certreq \
             -keystore "$RUNNER_TEMP/soundsticker-upload.jks" \
@@ -175,4 +200,4 @@ jobs:
 
       - name: Remove temporary signing key
         if: always()
-        run: rm -f "$RUNNER_TEMP/soundsticker-upload.jks" "$RUNNER_TEMP/keystore-list.txt" "$RUNNER_TEMP/keytool-store-error.txt" "$RUNNER_TEMP/keystore-alias-check.txt" "$RUNNER_TEMP/keytool-alias-error.txt" "$RUNNER_TEMP/signing-key-check.csr" "$RUNNER_TEMP/key-password-check.txt" "$RUNNER_TEMP/key-password-error.txt"
+        run: rm -f "$RUNNER_TEMP/soundsticker-upload.jks" "$RUNNER_TEMP/keystore-list.txt" "$RUNNER_TEMP/keytool-store-error.txt" "$RUNNER_TEMP/keystore-alias-check.txt" "$RUNNER_TEMP/keytool-alias-error.txt" "$RUNNER_TEMP/signing-key-check.csr" "$RUNNER_TEMP/upload-certificate.der" "$RUNNER_TEMP/key-password-check.txt" "$RUNNER_TEMP/key-password-error.txt"
