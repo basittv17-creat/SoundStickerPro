@@ -123,3 +123,6 @@ For personal developer accounts created after 13 November 2023, Google Play requ
 ### What the CI result does and does not mean
 
 A successful workflow proves that the source checks pass, the produced AAB is structurally valid, the artifacts' package/SDK metadata match this repository, and the supplied upload key/alias can sign them. It does not prove Play Console's registered upload-certificate match, account declarations, version-code history, content-policy compliance, closed-test completion, review approval or rollout readiness.
+
+
+- [ ] Before signing, CI must validate that the upload certificate uses RSA 2048 bits or stronger and its validity ends after 22 October 2033; the workflow prints only its SHA-256 certificate fingerprint for comparison with Play Console.
