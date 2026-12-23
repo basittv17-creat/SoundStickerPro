@@ -83,7 +83,7 @@ private class VideoCropView(
         val a = Math.toRadians(rotation.toDouble())
         val localX = dx * cos(a) + dy * sin(a)
         val localY = -dx * sin(a) + dy * cos(a)
-        return (localX / bitmap.width + 0.5f) to (localY / bitmap.height + 0.5f)
+        return (localX / bitmap.width + 0.5).toFloat() to (localY / bitmap.height + 0.5).toFloat()
     }
 
     override fun onDraw(canvas: Canvas) {
