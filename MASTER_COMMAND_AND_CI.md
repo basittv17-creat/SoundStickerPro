@@ -648,3 +648,8 @@ The owner's personal developer account was created after 13 November 2023. Produ
 A passing CI and valid signatures are not Play approval. Do not mark the app Play-ready until the registered upload-key fingerprint, versionCode history, actual AAB upload, Play Console pre-launch report, closed-test eligibility (where applicable), declarations and human device/WhatsApp tests have been verified.
 
 - Before Release packaging, validate that the upload certificate is RSA 2048 bits or stronger and expires after 22 October 2033. Print the SHA-256 certificate fingerprint (never the private key) so the owner can compare it with the registered Play upload certificate.
+
+
+- Before Play production submission, verify developer identity and register `com.SoundSticker.SoundStickerPro` in Android developer verification. All Play package names are subject to registration from 30 September 2026. Follow the per-package state in Play Console: it may be auto-registered, or may require the Console's manual flow.
+- Never fabricate Android developer verification ownership-proof assets. If the Console requires `adi-registration.properties`, insert only the exact Console-generated snippet at the exact path it specifies, build/sign the proof APK and follow the Console upload flow.
+- Verify the public privacy-policy page includes a working contact route, and ensure the app-specific support/developer contact fields on the Play listing are verified and operational.
