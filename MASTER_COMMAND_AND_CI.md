@@ -282,6 +282,9 @@ Do not label the sound issue resolved until the user's actual WhatsApp client is
 
 **Design source:** the user-approved eight-screen UI collage attached to the 23 December 2026 design request. Treat that collage as the visual authority for screen composition, ordering, purple/lavender/gold identity, rounded cards, icon style and primary actions. The complete visual requirements are transcribed below so this master command remains actionable even when the original conversation attachment is not mounted in a coding environment. Recreate all screens using native Kotlin/Android UI code and vector/XML drawing; never display a screenshot inside the app or use a screenshot as a UI background.
 
+**Committed visual reference:** ![SoundSticker Pro eight-screen UI reference](docs/ui-reference/SoundStickerPro-UI-Reference.jpg)  
+[Open the UI reference image](docs/ui-reference/SoundStickerPro-UI-Reference.jpg)
+
 **Design authority:** the eight panels define the intended visual direction, screen order, primary actions and user journey. The written requirements below resolve implementation details and are mandatory where a static mockup cannot show behavior. Do not redesign the flow into a different navigation model without the user's approval.
 
 ### 16.1 Product goal and non-negotiable preservation rules
