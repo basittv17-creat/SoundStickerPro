@@ -183,9 +183,9 @@
     <string name="batch_limit">ایک سے تین ویڈیوز منتخب کریں۔</string>
     <string name="video_editor_title">ویڈیو اسٹیکر ایڈیٹر</string>
     <string name="video_crop_help">فریم کے اندر انگلی سے اسے حرکت دیں۔ کونے کو کھینچ کر کراپ کریں۔ آخری اسٹیکر مربع ہوگا۔</string>
-    <string name="ratio_square">1:1</string>
-    <string name="ratio_portrait">4:5</string>
-    <string name="ratio_story">9:16</string>
+    <string name="ratio_square">مربع 1:1</string>
+    <string name="ratio_portrait">پورٹریٹ 4:5</string>
+    <string name="ratio_story">اسٹوری 9:16</string>
     <string name="rotate_video">90° گھمائیں</string>
     <string name="reset_video_edit">کراپ اور ٹرم ری سیٹ کریں</string>
     <string name="trim_start_ms">کلپ کا آغاز</string>
