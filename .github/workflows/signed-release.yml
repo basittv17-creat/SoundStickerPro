@@ -73,6 +73,9 @@ jobs:
             exit 1
           fi
 
+          echo "Aliases currently stored in this keystore (non-secret names):"
+          cat "$RUNNER_TEMP/keystore-list.txt"
+
           # Now validate the requested alias and require a private-key entry.
           if ! keytool -list -v \
             -keystore "$RUNNER_TEMP/soundsticker-upload.jks" \
@@ -89,7 +92,21 @@ jobs:
             echo "::error::The configured alias exists but is not a PrivateKeyEntry; it cannot sign the app."
             exit 1
           fi
-          echo "Keystore password, alias, and private-key entry verified; private data is not printed."
+          # Prove that KEY_PASSWORD can unlock and use the private key, not just read its certificate.
+          if ! keytool -certreq \
+            -keystore "$RUNNER_TEMP/soundsticker-upload.jks" \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            -alias "$KEY_ALIAS" \
+            -file "$RUNNER_TEMP/signing-key-check.csr" \
+            > "$RUNNER_TEMP/key-password-check.txt" \
+            2> "$RUNNER_TEMP/key-password-error.txt"; then
+            echo "::error::Keystore and alias are valid, but KEY_PASSWORD could not unlock/use the private key. Correct KEY_PASSWORD."
+            sed -E 's/(password|storepass|keypass)[=: ]+[^ ]+/\1=[REDACTED]/Ig' "$RUNNER_TEMP/key-password-error.txt"
+            exit 1
+          fi
+
+          echo "Keystore password, alias, private-key entry and private-key password verified; private data is not printed."
           echo "KEYSTORE_PATH=$RUNNER_TEMP/soundsticker-upload.jks" >> "$GITHUB_ENV"
 
       - name: Run source verification
@@ -98,22 +115,43 @@ jobs:
       - name: Build signed release AAB and APK
         run: gradle --no-daemon --stacktrace bundleRelease assembleRelease
 
-      - name: Verify signed outputs
+      - name: Verify signed APK signature
         shell: bash
         run: |
           set -euo pipefail
-          AAB="build/outputs/bundle/release"
-          APK="build/outputs/apk/release"
-          mapfile -t aabs < <(find "$AAB" -maxdepth 1 -type f -name '*.aab' -print)
-          mapfile -t apks < <(find "$APK" -maxdepth 1 -type f -name '*.apk' -print)
+          mapfile -t apks < <(find build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print)
+          test "${#apks[@]}" -eq 1
+          test -s "${apks[0]}"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$APKSIGNER" verify --verbose --print-certs "${apks[0]}"
+
+      - name: Validate AAB with Bundletool and verify Play metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t aabs < <(find build/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' -print)
+          mapfile -t apks < <(find build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print)
           test "${#aabs[@]}" -eq 1
           test "${#apks[@]}" -eq 1
           test -s "${aabs[0]}"
-          test -s "${apks[0]}"
-          jarsigner -verify -strict -certs "${aabs[0]}"
-          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$APKSIGNER" verify --verbose --print-certs "${apks[0]}"
-          echo "Signed AAB and APK verification passed."
+
+          BUNDLETOOL_VERSION="1.18.3"
+          curl --retry 3 --retry-delay 2 -fsSL \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar" \
+            -o "$RUNNER_TEMP/bundletool.jar"
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle="${aabs[0]}"
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="${aabs[0]}" --module=base > "$RUNNER_TEMP/aab-base-manifest.xml"
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump config --bundle="${aabs[0]}" > "$RUNNER_TEMP/aab-config.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "${apks[0]}" > "$RUNNER_TEMP/apk-badging.txt"
+
+          python3 scripts/verify_play_release.py \
+            --bundle "${aabs[0]}" \
+            --apk "${apks[0]}" \
+            --bundle-manifest "$RUNNER_TEMP/aab-base-manifest.xml" \
+            --bundle-config "$RUNNER_TEMP/aab-config.txt" \
+            --apk-badging "$RUNNER_TEMP/apk-badging.txt"
+          jarsigner -verify -certs "${aabs[0]}"
+          echo "Signed AAB/APK signatures and Google Play artifact checks passed."
 
       - name: Upload signed AAB as its own ZIP artifact
         uses: actions/upload-artifact@v4
@@ -135,4 +173,4 @@ jobs:
 
       - name: Remove temporary signing key
         if: always()
-        run: rm -f "$RUNNER_TEMP/soundsticker-upload.jks" "$RUNNER_TEMP/keystore-check.txt"
+        run: rm -f "$RUNNER_TEMP/soundsticker-upload.jks" "$RUNNER_TEMP/keystore-list.txt" "$RUNNER_TEMP/keytool-store-error.txt" "$RUNNER_TEMP/keystore-alias-check.txt" "$RUNNER_TEMP/keytool-alias-error.txt" "$RUNNER_TEMP/signing-key-check.csr" "$RUNNER_TEMP/key-password-check.txt" "$RUNNER_TEMP/key-password-error.txt"
