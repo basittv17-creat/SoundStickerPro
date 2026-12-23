@@ -183,9 +183,9 @@
     <string name="batch_limit">Select between one and three videos.</string>
     <string name="video_editor_title">Video Sticker Editor</string>
     <string name="video_crop_help">Drag inside the frame to move it. Drag a corner to crop. The final sticker remains square.</string>
-    <string name="ratio_square">1:1</string>
-    <string name="ratio_portrait">4:5</string>
-    <string name="ratio_story">9:16</string>
+    <string name="ratio_square">Square 1:1</string>
+    <string name="ratio_portrait">Portrait 4:5</string>
+    <string name="ratio_story">Story 9:16</string>
     <string name="rotate_video">Rotate 90°</string>
     <string name="reset_video_edit">Reset crop and trim</string>
     <string name="trim_start_ms">Clip start</string>
