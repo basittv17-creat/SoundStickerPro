@@ -646,3 +646,5 @@ The owner's personal developer account was created after 13 November 2023. Produ
 ### 17.5 Do not falsely mark release complete
 
 A passing CI and valid signatures are not Play approval. Do not mark the app Play-ready until the registered upload-key fingerprint, versionCode history, actual AAB upload, Play Console pre-launch report, closed-test eligibility (where applicable), declarations and human device/WhatsApp tests have been verified.
+
+- Before Release packaging, validate that the upload certificate is RSA 2048 bits or stronger and expires after 22 October 2033. Print the SHA-256 certificate fingerprint (never the private key) so the owner can compare it with the registered Play upload certificate.
