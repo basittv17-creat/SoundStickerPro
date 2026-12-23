@@ -8,6 +8,8 @@ on:
       - "src/**"
       - "build.gradle"
       - "settings.gradle"
+      - "PRIVACY_POLICY.md"
+      - "scripts/**"
       - ".github/workflows/signed-release.yml"
 
 permissions:
