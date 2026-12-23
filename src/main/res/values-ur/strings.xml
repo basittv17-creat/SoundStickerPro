@@ -170,4 +170,27 @@
     <string name="hidden">پوشیدہ</string>
     <string name="locked">مقفل</string>
     <string name="busy">موجودہ کام مکمل کر کے دوبارہ اپ ڈیٹ چیک کریں۔</string>
+    <string name="home_tagline">بنائیں • ایڈٹ کریں • شیئر کریں</string>
+    <string name="my_stickers_card">میرے اسٹیکرز</string>
+    <string name="my_stickers_desc">آپ کے محفوظ شدہ پروجیکٹس اور اسٹیکر پیکس</string>
+    <string name="generate_stickers">اسٹیکرز بنائیں</string>
+    <string name="generate_desc">تصویر یا ویڈیو سے اسٹیکر بنائیں</string>
+    <string name="picture_to_sticker">تصویر سے اسٹیکر</string>
+    <string name="picture_desc">تصویر منتخب کریں اور اسٹیکر بنائیں</string>
+    <string name="video_to_stickers">ویڈیو سے اسٹیکرز</string>
+    <string name="video_desc">ایک، دو یا تین ویڈیوز منتخب کریں</string>
+    <string name="my_sticker_packs">میرے اسٹیکر پیکس</string>
+    <string name="batch_limit">ایک سے تین ویڈیوز منتخب کریں۔</string>
+    <string name="video_editor_title">ویڈیو اسٹیکر ایڈیٹر</string>
+    <string name="video_crop_help">فریم کے اندر انگلی سے اسے حرکت دیں۔ کونے کو کھینچ کر کراپ کریں۔ آخری اسٹیکر مربع ہوگا۔</string>
+    <string name="ratio_square">1:1</string>
+    <string name="ratio_portrait">4:5</string>
+    <string name="ratio_story">9:16</string>
+    <string name="rotate_video">90° گھمائیں</string>
+    <string name="reset_video_edit">کراپ اور ٹرم ری سیٹ کریں</string>
+    <string name="trim_start_ms">کلپ کا آغاز</string>
+    <string name="trim_length_ms">کلپ کا دورانیہ</string>
+    <string name="max_duration_hint">زیادہ سے زیادہ 10 سیکنڈ</string>
+    <string name="save_changes_next">تبدیلیاں محفوظ کریں اور آگے جائیں</string>
+    <string name="no_audio_track">اس ویڈیو میں آواز موجود نہیں۔ آپ پروجیکٹ ایڈیٹر میں ریکارڈ یا دوسری آڈیو شامل کر سکتے ہیں۔</string>
 </resources>
