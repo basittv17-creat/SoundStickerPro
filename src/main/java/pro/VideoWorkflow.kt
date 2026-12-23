@@ -32,7 +32,7 @@ private class VideoCropView(
     private var bitmap = initial
     var crop: CropBounds = initialCrop
         private set
-    var rotation: Float = initialRotation
+    var rotationDegrees: Float = initialRotation
         private set
     private var scaleFactor = 1f
     private var gesture = 0
@@ -54,13 +54,13 @@ private class VideoCropView(
     }
 
     fun rotate() {
-        rotation = (rotation + 90f) % 360f
+        rotationDegrees = (rotationDegrees + 90f) % 360f
         invalidate()
     }
 
     fun reset() {
         crop = CropBounds(0f, 0f, 1f, 1f)
-        rotation = 0f
+        rotationDegrees = 0f
         invalidate()
     }
 
@@ -72,15 +72,15 @@ private class VideoCropView(
     }
 
     private fun fitScale(): Float {
-        val w = if (rotation % 180f == 90f) bitmap.height else bitmap.width
-        val h = if (rotation % 180f == 90f) bitmap.width else bitmap.height
+        val w = if (rotationDegrees % 180f == 90f) bitmap.height else bitmap.width
+        val h = if (rotationDegrees % 180f == 90f) bitmap.width else bitmap.height
         return minOf(width.toFloat() / w, height.toFloat() / h).coerceAtLeast(0.001f)
     }
 
     private fun normalized(x: Float, y: Float): Pair<Float, Float> {
         val dx = (x - width / 2f) / scaleFactor
         val dy = (y - height / 2f) / scaleFactor
-        val a = Math.toRadians(rotation.toDouble())
+        val a = Math.toRadians(rotationDegrees.toDouble())
         val localX = dx * cos(a) + dy * sin(a)
         val localY = -dx * sin(a) + dy * cos(a)
         return (localX / bitmap.width + 0.5).toFloat() to (localY / bitmap.height + 0.5).toFloat()
@@ -92,7 +92,7 @@ private class VideoCropView(
         scaleFactor = fitScale()
         canvas.save()
         canvas.translate(width / 2f, height / 2f)
-        canvas.rotate(rotation)
+        canvas.rotate(rotationDegrees)
         canvas.scale(scaleFactor, scaleFactor)
         val image = RectF(-bitmap.width / 2f, -bitmap.height / 2f, bitmap.width / 2f, bitmap.height / 2f)
         canvas.drawBitmap(bitmap, null, image, bitmapPaint)
@@ -308,7 +308,7 @@ fun Studio.videoEditor(id: String) {
             val changed = draft.layer.copy(
                 start = start,
                 length = length,
-                rotation = cropView.rotation,
+                rotation = cropView.rotationDegrees,
                 cropLeft = crop.left,
                 cropTop = crop.top,
                 cropRight = crop.right,
@@ -321,7 +321,7 @@ fun Studio.videoEditor(id: String) {
             val changed = draft.layer.copy(
                 start = start,
                 length = length,
-                rotation = cropView.rotation,
+                rotation = cropView.rotationDegrees,
                 cropLeft = crop.left,
                 cropTop = crop.top,
                 cropRight = crop.right,
