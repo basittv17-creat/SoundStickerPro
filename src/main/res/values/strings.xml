@@ -170,4 +170,27 @@
     <string name="hidden">Hidden</string>
     <string name="locked">Locked</string>
     <string name="busy">Finish the current task and check for updates again.</string>
+    <string name="home_tagline">Create • Edit • Share</string>
+    <string name="my_stickers_card">My Stickers</string>
+    <string name="my_stickers_desc">Your saved projects and sticker packs</string>
+    <string name="generate_stickers">Generate Stickers</string>
+    <string name="generate_desc">Create a sticker from a picture or video</string>
+    <string name="picture_to_sticker">Picture to Sticker</string>
+    <string name="picture_desc">Choose a photo and design your sticker</string>
+    <string name="video_to_stickers">Video to Stickers</string>
+    <string name="video_desc">Choose one, two or three videos</string>
+    <string name="my_sticker_packs">My Sticker Packs</string>
+    <string name="batch_limit">Select between one and three videos.</string>
+    <string name="video_editor_title">Video Sticker Editor</string>
+    <string name="video_crop_help">Drag inside the frame to move it. Drag a corner to crop. The final sticker remains square.</string>
+    <string name="ratio_square">1:1</string>
+    <string name="ratio_portrait">4:5</string>
+    <string name="ratio_story">9:16</string>
+    <string name="rotate_video">Rotate 90°</string>
+    <string name="reset_video_edit">Reset crop and trim</string>
+    <string name="trim_start_ms">Clip start</string>
+    <string name="trim_length_ms">Clip length</string>
+    <string name="max_duration_hint">Maximum 10 seconds</string>
+    <string name="save_changes_next">Save changes and continue</string>
+    <string name="no_audio_track">This video has no audio track. You can add recorded or imported audio in the project editor.</string>
 </resources>
