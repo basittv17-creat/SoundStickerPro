@@ -187,10 +187,12 @@ def verify_bundle(args: argparse.Namespace, expected: dict[str, object]) -> None
     require(package_match is not None, "Could not read APK package/version from aapt badging.")
     require(package_match.group(1) == expected["app_id"], "APK package name differs from applicationId.")
     require(int(package_match.group(2)) == expected["version_code"], "APK versionCode differs from build.gradle.")
-    sdk_match = re.search(r"sdkVersion:'(\d+)'.*targetSdkVersion:'(\d+)'", badging)
-    require(sdk_match is not None, "Could not read APK minSdk/targetSdk from aapt badging.")
-    require(int(sdk_match.group(1)) == expected["min_sdk"], "APK minSdk differs from build.gradle.")
-    require(int(sdk_match.group(2)) >= REQUIRED_TARGET, "APK targetSdk is below the current Play requirement.")
+    min_sdk_match = re.search(r"^sdkVersion:'(\\d+)'$", badging, re.MULTILINE)
+    target_sdk_match = re.search(r"^targetSdkVersion:'(\\d+)'$", badging, re.MULTILINE)
+    require(min_sdk_match is not None and target_sdk_match is not None,
+            "Could not read APK minSdk/targetSdk from aapt badging.")
+    require(int(min_sdk_match.group(1)) == expected["min_sdk"], "APK minSdk differs from build.gradle.")
+    require(int(target_sdk_match.group(1)) >= REQUIRED_TARGET, "APK targetSdk is below the current Play requirement.")
 
     verify_native_libraries(bundle, Path(args.bundle_config).read_text(encoding="utf-8"))
     print(f"AAB/APK metadata OK: package={expected['app_id']}; minSdk={aab_min}; targetSdk={aab_target}; versionCode={expected['version_code']}.")
