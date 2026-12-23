@@ -11,18 +11,26 @@ import java.util.Locale
 
 fun Studio.home() {
     clear("home")
-    body.addView(ImageView(this).apply { setImageDrawable(applicationInfo.loadIcon(packageManager)) },-1,dp(96))
-    label(s(S.create),22f)
-    button(S.video) { pick(1,"video/*") }
-    button(S.photo) { pick(1,"image/*") }
-    button(S.legacy) { pick(1,"image/webp") }
-    button(S.batch) { pick(3,"image/*") }
-    button(S.projects) { projectGallery() }
-    label(s(S.packs),21f)
-    PackStore.list(filesDir).forEach { d ->
-        val type = s(if (d.name.startsWith("v")) S.animated_pack else S.static_pack)
-        button("${d.displayTitle()} · $type · ${d.items().size}/${StickerRules.MAX_STICKERS_PER_PACK}") { pack(d) }
-    }
+    body.setPadding(dp(4),dp(12),dp(4),dp(28))
+    body.addView(LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = android.view.Gravity.CENTER
+        setPadding(dp(12),dp(18),dp(12),dp(22))
+        addView(ImageView(this@home).apply {
+            setImageDrawable(applicationInfo.loadIcon(packageManager)); contentDescription = s(S.app_name)
+        },dp(76),dp(76))
+        addView(TextView(this@home).apply {
+            text=s(S.app_name); textSize=27f; typeface=Typeface.DEFAULT_BOLD
+            gravity=android.view.Gravity.CENTER; setTextColor(0xff25004b.toInt())
+            setPadding(0,dp(10),0,dp(2))
+        },-1,-2)
+        addView(TextView(this@home).apply {
+            text=s(S.home_tagline); textSize=14f; gravity=android.view.Gravity.CENTER
+            setTextColor(0xff66557f.toInt())
+        },-1,-2)
+    },-1,-2)
+    homeActionCard(s(S.my_stickers_card),s(S.my_stickers_desc),"▣",0xff6500d8.toInt()) { projectGallery() }
+    homeActionCard(s(S.generate_stickers),s(S.generate_desc),"✦",0xffffbe2e.toInt(),true) { generateScreen() }
 }
 
 fun Studio.projectGallery(page: Int = 0) {
@@ -40,11 +48,22 @@ fun Studio.projectGallery(page: Int = 0) {
             thumbnail(iv,p.name) { Composition(p.withLegacyAnimations().scene()).use { it.render(size=160) } }
             val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(Date(p.updatedAt))
             label(s(S.edited)+" · "+date,14f)
-            button(p.name+" · "+p.layers.size+" "+s(S.layers)) { openProject(p.id) }
+            button(p.name+" · "+p.layers.size+" "+s(S.layers)) {
+                if (p.layers.any { it.kind == LayerKind.VIDEO_FRAME && it.motion }) videoEditor(p.id)
+                else openProject(p.id)
+            }
             button(s(S.rename)+" · "+p.name) { name(p.name) { title ->
                 work({ repo.rename(p.id,title) }) { projectGallery() }
             } }
             button(s(S.delete)+" · "+p.name) { confirm { work({ check(repo.delete(p.id)) }) { projectGallery() } } }
+        }
+        val savedPacks = PackStore.list(filesDir)
+        if (savedPacks.isNotEmpty()) {
+            label(s(S.my_sticker_packs),21f)
+            savedPacks.forEach { d ->
+                val type=s(if(d.name.startsWith("v")) S.animated_pack else S.static_pack)
+                button("${d.displayTitle()} · $type · ${d.items().size}/${StickerRules.MAX_STICKERS_PER_PACK}") { pack(d) }
+            }
         }
         if (offset+12 < projects.size) button(S.next) { projectGallery(offset/12+1) }
     }
