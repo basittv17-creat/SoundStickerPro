@@ -187,8 +187,8 @@ def verify_bundle(args: argparse.Namespace, expected: dict[str, object]) -> None
     require(package_match is not None, "Could not read APK package/version from aapt badging.")
     require(package_match.group(1) == expected["app_id"], "APK package name differs from applicationId.")
     require(int(package_match.group(2)) == expected["version_code"], "APK versionCode differs from build.gradle.")
-    min_sdk_match = re.search(r"^sdkVersion:'(\\d+)'$", badging, re.MULTILINE)
-    target_sdk_match = re.search(r"^targetSdkVersion:'(\\d+)'$", badging, re.MULTILINE)
+    min_sdk_match = re.search(r"^sdkVersion:'(\d+)'$", badging, re.MULTILINE)
+    target_sdk_match = re.search(r"^targetSdkVersion:'(\d+)'$", badging, re.MULTILINE)
     require(min_sdk_match is not None and target_sdk_match is not None,
             "Could not read APK minSdk/targetSdk from aapt badging.")
     require(int(min_sdk_match.group(1)) == expected["min_sdk"], "APK minSdk differs from build.gradle.")
