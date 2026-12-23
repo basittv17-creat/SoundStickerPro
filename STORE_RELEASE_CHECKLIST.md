@@ -126,3 +126,13 @@ A successful workflow proves that the source checks pass, the produced AAB is st
 
 
 - [ ] Before signing, CI must validate that the upload certificate uses RSA 2048 bits or stronger and its validity ends after 22 October 2033; the workflow prints only its SHA-256 certificate fingerprint for comparison with Play Console.
+
+
+### Android developer verification and package-name registration
+
+- [ ] Complete/confirm developer identity verification in Play Console > Manage account > Account details.
+- [ ] Check Android developer verification > Package names for `com.SoundSticker.SoundStickerPro`. All Play package names must be registered under the Android developer verification rollout effective 30 September 2026.
+- [ ] If Google auto-registered this package, confirm its status is registered and the expected public key is attached.
+- [ ] If manual registration is required, follow the exact Play/Android Developer Console flow. New packages may require the public certificate; existing package names may require a key eligibility check and a Console-generated `adi-registration.properties` proof file inside a signed APK. Never create this snippet yourself; only use the exact value supplied by the Console.
+- [ ] The signed-release workflow will print the upload certificate SHA-256 after the correct alias is selected. Compare it with the certificate/key specified by the package-registration screen as well as the Play App integrity upload-key certificate. These may be distinct verification surfaces; follow the Console's exact instruction.
+- [ ] Review the privacy-policy page before submission and ensure the policy identifies the app/developer and gives users a working privacy-contact channel. The current policy directs users to the listing's contact details; confirm that the final public listing contact is present, verified and operational.
