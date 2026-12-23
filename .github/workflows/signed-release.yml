@@ -1,0 +1,111 @@
+name: SoundSticker Pro Signed Release (AAB + APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - ".github/workflows/signed-release.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soundsticker-signed-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  signed-release:
+    name: Verify signing key and build signed AAB + APK
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Decode and validate upload keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${KEY_ALIAS:?Missing KEY_ALIAS repository secret}"
+          : "${KEY_PASSWORD:?Missing KEY_PASSWORD repository secret}"
+          : "${KEYSTORE_BASE64:?Missing KEYSTORE_BASE64 repository secret}"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/soundsticker-upload.jks"
+          test -s "$RUNNER_TEMP/soundsticker-upload.jks"
+          chmod 600 "$RUNNER_TEMP/soundsticker-upload.jks"
+          keytool -list -v \
+            -keystore "$RUNNER_TEMP/soundsticker-upload.jks" \
+            -storepass "$KEYSTORE_PASSWORD" \
+            -alias "$KEY_ALIAS" > "$RUNNER_TEMP/keystore-check.txt"
+          grep -q "PrivateKeyEntry" "$RUNNER_TEMP/keystore-check.txt" || {
+            echo "The configured alias is not a PrivateKeyEntry."
+            exit 1
+          }
+          echo "Signing keystore and alias verified; private data is not printed."
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/soundsticker-upload.jks" >> "$GITHUB_ENV"
+
+      - name: Run source verification
+        run: gradle --no-daemon --stacktrace testDebugUnitTest compileDebugKotlin compileDebugAndroidTestKotlin lintDebug
+
+      - name: Build signed release AAB and APK
+        run: gradle --no-daemon --stacktrace bundleRelease assembleRelease
+
+      - name: Verify signed outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAB="build/outputs/bundle/release"
+          APK="build/outputs/apk/release"
+          mapfile -t aabs < <(find "$AAB" -maxdepth 1 -type f -name '*.aab' -print)
+          mapfile -t apks < <(find "$APK" -maxdepth 1 -type f -name '*.apk' -print)
+          test "${#aabs[@]}" -eq 1
+          test "${#apks[@]}" -eq 1
+          test -s "${aabs[0]}"
+          test -s "${apks[0]}"
+          jarsigner -verify -strict -certs "${aabs[0]}"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$APKSIGNER" verify --verbose --print-certs "${apks[0]}"
+          echo "Signed AAB and APK verification passed."
+
+      - name: Upload signed AAB and APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoundStickerPro-Signed-Release
+          path: |
+            build/outputs/bundle/release/*.aab
+            build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/soundsticker-upload.jks" "$RUNNER_TEMP/keystore-check.txt"
