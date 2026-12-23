@@ -27,6 +27,7 @@ class Studio : Activity() {
     var selected: String? = null
     var packId: String? = null
     var screen = "home"
+    var videoQueue: List<String> = emptyList()
     var recorder: MediaRecorder? = null
     var recordingTarget: String? = null
     var recording: File? = null
@@ -176,7 +177,7 @@ class Studio : Activity() {
     fun clear(next: String) {
         stopAudio()
         screen = next
-        if (next != "editor") { projectId = null; selected = null }
+        if (next !in listOf("editor","video-editor")) { projectId = null; selected = null }
         if (next != "pack") packId = null
         body.removeAllViews()
         (body.parent as ScrollView).scrollTo(0,0)
@@ -249,11 +250,14 @@ class Studio : Activity() {
         recordingTarget = state?.getString("recordTarget")
         selected = state?.getString("selected")
         packId = state?.getString("pack")
+        videoQueue = state?.getStringArrayList("videoQueue")?.toList().orEmpty()
         screen = state?.getString("screen") ?: "home"
         safe {
             when (screen) {
                 "editor" -> openProject(checkNotNull(projectId))
+                "video-editor" -> videoEditor(checkNotNull(projectId))
                 "gallery" -> projectGallery()
+                "generate" -> generateScreen()
                 "pack" -> pack(filesDir.child(checkNotNull(packId)))
                 else -> home()
             }
@@ -273,6 +277,7 @@ class Studio : Activity() {
         state.putString("selected",selected)
         state.putString("pack",packId)
         state.putString("screen",screen)
+        state.putStringArrayList("videoQueue",ArrayList(videoQueue))
         state.putInt("step",tutorial ?: -1)
         super.onSaveInstanceState(state)
     }
