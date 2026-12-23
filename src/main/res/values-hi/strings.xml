@@ -170,4 +170,27 @@
     <string name="hidden">छिपी हुई</string>
     <string name="locked">लॉक की गई</string>
     <string name="busy">मौजूदा काम पूरा करके अपडेट फिर से जाँचें।</string>
+    <string name="home_tagline">बनाएँ • एडिट करें • शेयर करें</string>
+    <string name="my_stickers_card">मेरे स्टिकर</string>
+    <string name="my_stickers_desc">आपके सेव किए प्रोजेक्ट और स्टिकर पैक</string>
+    <string name="generate_stickers">स्टिकर बनाएँ</string>
+    <string name="generate_desc">तस्वीर या वीडियो से स्टिकर बनाएँ</string>
+    <string name="picture_to_sticker">तस्वीर से स्टिकर</string>
+    <string name="picture_desc">तस्वीर चुनें और अपना स्टिकर बनाएँ</string>
+    <string name="video_to_stickers">वीडियो से स्टिकर</string>
+    <string name="video_desc">एक, दो या तीन वीडियो चुनें</string>
+    <string name="my_sticker_packs">मेरे स्टिकर पैक</string>
+    <string name="batch_limit">एक से तीन वीडियो चुनें।</string>
+    <string name="video_editor_title">वीडियो स्टिकर एडिटर</string>
+    <string name="video_crop_help">फ्रेम के अंदर खींचकर उसे आगे-पीछे करें। कोने को खींचकर क्रॉप करें। अंतिम स्टिकर वर्गाकार रहेगा।</string>
+    <string name="ratio_square">1:1</string>
+    <string name="ratio_portrait">4:5</string>
+    <string name="ratio_story">9:16</string>
+    <string name="rotate_video">90° घुमाएँ</string>
+    <string name="reset_video_edit">क्रॉप और ट्रिम रीसेट करें</string>
+    <string name="trim_start_ms">क्लिप की शुरुआत</string>
+    <string name="trim_length_ms">क्लिप की अवधि</string>
+    <string name="max_duration_hint">अधिकतम 10 सेकंड</string>
+    <string name="save_changes_next">बदलाव सेव करें और आगे बढ़ें</string>
+    <string name="no_audio_track">इस वीडियो में ऑडियो ट्रैक नहीं है। आप प्रोजेक्ट एडिटर में रिकॉर्ड या इंपोर्ट की गई ऑडियो जोड़ सकते हैं।</string>
 </resources>
