@@ -480,3 +480,31 @@ This section is the approved implementation specification for the next UI-develo
 
 Keep the existing source-completion/release restrictions in sections 10–13 and the WhatsApp sound diagnosis in section 15. No APK/AAB is authorized by this documentation-only design update. Do not build an APK/AAB until a later implementation task has completed its source/CI gate and the release step is expressly authorized.
 
+## 16.15 Implementation status — native UI and video workflow
+
+The first source implementation of the approved UI redesign is pushed to `main`. Do not create or switch to another branch for this work.
+
+Source commit to test: `2c7133ecf5fb30717a9028bed3ffced343c2d5fe`
+
+Implemented in this source revision:
+- Replaced the old first screen with the two primary actions: My Stickers and Generate Stickers.
+- Added Picture to Sticker and Video to Stickers entry choices.
+- Added Android document-picker multi-selection for one to three videos.
+- Each selected video is imported as its own editable project; if a batch import fails, projects created by that batch are rolled back.
+- Added a dedicated video-editing screen with frame preview, draggable crop area, square / portrait / story crop presets, 90-degree rotation, trim-start, trim-length and frame-position controls.
+- The exported animated sticker remains limited by the existing 10-second sticker rule.
+- Crop bounds are stored in the project properties with full-frame defaults, so existing projects remain readable.
+- Crop bounds are applied by the project canvas renderer and its hit testing, not only displayed as an editor overlay.
+- Existing linked-video audio layers continue to use the same source video and follow the video layer's trim start and duration.
+- My Stickers continues to expose existing saved projects and sticker packs.
+- English, Urdu and Hindi labels were added for the new workflow.
+- Added unit tests for crop aspect ratios, crop movement and the 10-second trim limit.
+
+Verification:
+- Master Command CI run `51299259139` passed for source commit `2c7133ecf5fb30717a9028bed3ffced343c2d5fe`.
+- The CI job runs unit tests, Kotlin compilation, Android test Kotlin compilation and Android lint.
+- A successful CI run does not replace real-device validation. The owner must still test gallery selection, multi-video navigation, crop/trim behavior, audio synchronization, saving and WhatsApp / WhatsApp Business sharing on the target phone.
+- Do not claim device testing is complete until the owner confirms it.
+- APK workflow must build only from the source commit that passed CI. Do not build or distribute an APK from a failed or unverified commit.
+- Do not remove or rewrite existing features while completing remaining visual polish and device-tested fixes.
+
