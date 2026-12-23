@@ -47,3 +47,18 @@ User feedback from the physical-device screenshots identified that the first cro
 - Adds English, Urdu and Hindi resources and JVM tests for timeline coordinate mapping and moving a trim window through a long source video.
 
 This source change is being committed directly to main. CI and exact remote-main verification must be checked against the resulting commit before claiming success. No APK/AAB has been built. Physical-device visual retest, long-video trim retest, audio synchronization and WhatsApp / WhatsApp Business checks remain pending.
+
+
+## APK workflow failure diagnosis and correction — 23 December 2026
+
+The user reported that the APK workflow failed. Inspection of GitHub Actions run [51305431132](https://github.com/basittv17-creat/SoundStickerPro/actions/runs/51305431132) showed the APK packaging job was **skipped**, not executed, because its required exact-SHA Master Command CI gate failed first.
+
+The corresponding source CI run [51305431229](https://github.com/basittv17-creat/SoundStickerPro/actions/runs/51305431229) failed during Kotlin compilation with one compiler diagnostic:
+- `src/main/java/pro/Studio.kt:249:9 Unresolved reference 'bar'`.
+
+Root cause: the video-editor chrome refactor renamed the app's top bar variable to `appBar`, but the overflow-menu button was still added through the deleted local variable `bar`. This was a source compilation error, not an APK packaging/Gradle/signing error.
+
+Correction being applied: attach the overflow-menu button to the current `appBar` instance. Re-run Master Command CI and only allow the APK workflow to package after CI passes on the exact same commit SHA.
+
+Previous failing source SHA: `e85c8b952d2e30bff203af3b71345627946d5423`.
+No APK artifact was produced for that SHA. Re-test the resulting APK on the physical phone, including the redesigned video editor and a long source-video trim.

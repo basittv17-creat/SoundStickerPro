@@ -526,3 +526,12 @@ Required implementation:
 - Add JVM coverage for long-source trim-window movement and timeline coordinate mapping. Keep the 10-second rule in shared VideoEditRules.
 
 The code changes, tests and verification state for this refinement are recorded in PROGRESS.md. This UI refinement is not an APK/AAB release authorization; do not package an APK/AAB in this source-change task.
+
+
+## 16.17 APK workflow failure RCA and prevention — 23 December 2026
+
+The latest attempted APK workflow run `51305431132` did not reach APK packaging. Its `Build exactly one debug APK` job was skipped because the required exact-commit Master Command CI gate failed. Master Command CI run `51305431229` failed Kotlin compilation on `src/main/java/pro/Studio.kt:249:9` with unresolved reference `bar`.
+
+Root cause: after the shared app bar was renamed from local `bar` to the Activity field `appBar` to support video-editor-specific chrome, the overflow-menu button was still added using the removed `bar` variable. This is a compile-time source error, not an APK packaging, signing or artifact-upload failure.
+
+Required fix: attach the overflow-menu button to `appBar`, then rerun source verification on the new exact main SHA. The APK workflow must remain gated and must build only after Master Command CI succeeds on that same SHA. Do not report an APK as available until its artifact is listed and confirmed.
