@@ -73,3 +73,53 @@ Record the device model, API, app revision and exact third-party versions with e
 4. Import a batch with a broken last image. Cancel a video conversion and simulate insufficient storage. Reopen and check that no partial pack was published. Confirm failed replacement preserves image, sound and metadata. Try mixed, undersized and full packs. Save and share a sticker, then verify Pictures and the receiving app.
 5. With WhatsApp Android 2.26.48.10 or later, add separate three-item static and animated packs with silent and voiced stickers. Confirm the tray, all images, sounds on tap, tags and accessibility information in WhatsApp. Replace a sound and verify refresh. Repeat independently on WhatsApp Business. On older consumer versions expect sound to be ignored. Record acceptance or rejection for each client.
 6. On a Play test track with a newer version available, check manually, skip, relaunch within five days, and check again after five days. Accept a flexible update and finish the downloaded update on resume. Check a non-Play install for a safe unavailable response. Review the pre-launch report and install/upgrade paths.
+
+
+---
+
+## Current Google Play submission gate — checked 23 December 2026
+
+This section separates checks that can be enforced in source/CI from declarations and release history that only the owner can complete in Play Console. A green GitHub workflow does not mean Google Play has approved the app.
+
+### Source and artifact checks enforced by CI
+
+- [x] Application ID remains `com.SoundSticker.SoundStickerPro`; do not change it for an update.
+- [x] `compileSdk 36` and `targetSdk 36`. Google Play requires API 36 or higher for new phone apps and app updates from 31 August 2026. Recheck the policy on submission day.
+- [x] `minSdk 29` is declared. This is the app's device-availability choice, not a Play rejection by itself.
+- [x] Release `versionCode` is a positive integer within Play's maximum of 2,100,000,000. The owner must confirm it is greater than every version code already uploaded to this app in Play Console before each update.
+- [x] Manifest permissions are limited to Internet and microphone recording; selected photos/videos/audio use Android's system document picker. Any newly added permission must be re-reviewed and disclosed.
+- [x] Launcher activity explicitly exports the MAIN/LAUNCHER entry point; the WhatsApp sticker provider keeps its explicit exported/read-permission contract.
+- [x] App backup and cleartext network traffic are disabled in the manifest.
+- [x] The project has an app-specific privacy policy and in-app privacy entry. The same public, working policy URL must also be added to the Play Store listing.
+- [x] CI source verifier checks package ID, SDK values, version code range, permission allowlist, manifest components and privacy-policy file.
+- [x] Release workflow validates AAB structure with Bundletool, inspects the final AAB and APK manifest metadata, verifies JAR/AAB signing and APK signing, and uploads signed AAB and signed APK as two distinct ZIP artifacts.
+- [x] The release workflow audits native libraries in the final AAB. If native `.so` libraries are present, it requires 64-bit ABI coverage and checks 16 KB ELF LOAD alignment and AAB page-alignment metadata. If there are no native libraries, this Java/Kotlin-only app does not need an NDK alignment rebuild; any newly introduced native SDK must be re-audited.
+- [ ] Run Android instrumentation and real-device tests, including Android 15/16 edge-to-edge, 16 KB page-size environment if any native dependency is added, media import/export, microphone permission, WhatsApp integration and upgrade behavior.
+
+### Play App Signing and version history — owner confirmation required
+
+- [ ] Enroll/confirm Play App Signing in Play Console.
+- [ ] Treat the private key in GitHub Secrets as the **upload key** used to sign the AAB. With Play App Signing, Google keeps the app-signing key and signs APKs delivered to users.
+- [ ] Compare the upload keystore's SHA-256 certificate fingerprint with Play Console > Test and release / Setup > App integrity > Upload key certificate. A locally valid key/alias is not proof that it is the registered upload key.
+- [ ] Confirm the package ID matches the existing Play Console app and confirm the new `versionCode` is higher than the highest uploaded/accepted version. Current source version is `1`; increase it when Play Console already has a version code of 1 or higher.
+- [ ] If Play Console shows a different upload certificate, stop and use Play Console's official upload-key reset process; do not replace the Google-held app-signing key or create a random new identity.
+
+### Play Console declarations and listing — cannot be completed by repository code
+
+- [ ] Privacy Policy: add the public HTTPS policy URL to the Store listing and App content; ensure it is accessible without login/geoblocking and accurately reflects current app behavior and SDKs.
+- [ ] Data safety: complete the form from the actual app and every bundled SDK's collection/sharing behavior. Recheck whenever SDKs, analytics, ads, crash reports or network features change.
+- [ ] Ads: declare **No** only while the shipped app contains no ad SDKs or ads. Revisit if monetization is added.
+- [ ] App access: state that no account/login is required if that remains true; supply reviewer instructions for any gated feature if introduced.
+- [ ] Target audience: select the age groups that genuinely match the app's intended audience; if children are included, complete Families requirements and all additional declarations.
+- [ ] Content rating: complete the rating questionnaire accurately for the app's editing, media and sharing functionality.
+- [ ] Store listing: title, short/full descriptions, app category, contact email/website, 512 × 512 store icon, feature graphic and current phone screenshots; ensure listing claims match the actual build.
+- [ ] Countries/regions, pricing/free status, distribution and any trader/developer verification declarations must be accurate for the developer account.
+- [ ] Review App content > Needs attention and resolve every outstanding declaration before submitting a production release.
+
+### New personal developer account testing gate
+
+For personal developer accounts created after 13 November 2023, Google Play requires a closed test with at least 12 testers opted in continuously for at least 14 days before applying for production access. The production-access application also asks about the test and the app's readiness. This is an account/Play Console gate, not something CI can bypass.
+
+### What the CI result does and does not mean
+
+A successful workflow proves that the source checks pass, the produced AAB is structurally valid, the artifacts' package/SDK metadata match this repository, and the supplied upload key/alias can sign them. It does not prove Play Console's registered upload-certificate match, account declarations, version-code history, content-policy compliance, closed-test completion, review approval or rollout readiness.
