@@ -183,9 +183,9 @@
     <string name="batch_limit">एक से तीन वीडियो चुनें।</string>
     <string name="video_editor_title">वीडियो स्टिकर एडिटर</string>
     <string name="video_crop_help">फ्रेम के अंदर खींचकर उसे आगे-पीछे करें। कोने को खींचकर क्रॉप करें। अंतिम स्टिकर वर्गाकार रहेगा।</string>
-    <string name="ratio_square">1:1</string>
-    <string name="ratio_portrait">4:5</string>
-    <string name="ratio_story">9:16</string>
+    <string name="ratio_square">वर्गाकार 1:1</string>
+    <string name="ratio_portrait">पोर्ट्रेट 4:5</string>
+    <string name="ratio_story">स्टोरी 9:16</string>
     <string name="rotate_video">90° घुमाएँ</string>
     <string name="reset_video_edit">क्रॉप और ट्रिम रीसेट करें</string>
     <string name="trim_start_ms">क्लिप की शुरुआत</string>
