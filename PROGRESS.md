@@ -79,3 +79,15 @@ Source changes prepared for main:
 - English, Urdu and Hindi UI strings and a ProjectRepository pack association persistence test are included.
 
 Source test/CI and APK artifact verification are pending for the resulting main commit. No physical-device preview/voice retest has been claimed yet. The user must check the refreshed animated preview, pause/resume, soundtrack sync, text/emoji across frames, pack persistence and three-sticker WhatsApp gate. 
+
+
+## Preview CI failure diagnosis and correction — 23 December 2026
+
+The first CI run after adding the dedicated preview failed Kotlin compilation with these diagnostics:
+- `VideoWorkflow.kt:932` and `VideoWorkflow.kt:962`: unresolved `INPUT_METHOD_SERVICE` in the extension receiver scope.
+- `VideoWorkflow.kt:1001`: nullable String passed where the non-null animated pack ID is required. The locally generated ID was scoped inside the background task, while the completion lambda accidentally resolved the nullable `Studio.packId` property.
+
+Correction applied in the next source revision:
+- Both input-method service lookups now use `android.content.Context.INPUT_METHOD_SERVICE`.
+- The create-pack task returns its generated pack ID; the completion callback uses that non-null returned value to render and save the new animated sticker.
+Re-run Master Command CI and the exact-SHA APK workflow after this correction. No device validation or APK availability is claimed until those checks pass.

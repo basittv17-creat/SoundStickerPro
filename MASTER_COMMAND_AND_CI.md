@@ -556,3 +556,12 @@ Verification and release:
 - Re-run Master Command CI after the new source commit. Required checks are unit tests, Kotlin compilation, Android test Kotlin compilation and lint.
 - The separate Debug APK workflow is automatically gated on a successful CI result for the exact same main SHA. Do not distribute a new APK unless that workflow produces and lists its artifact.
 - Physical-device tests remain required: automatic animated playback, pause/resume, sound synchronization, text/emoji rendering across frames, save to an existing pack, create-pack prompt, and WhatsApp availability only after the third valid sticker.
+
+
+## 16.19 Video preview CI compiler corrections — 23 December 2026
+
+The first CI run for the preview implementation identified three Kotlin compile diagnostics in `VideoWorkflow.kt`:
+- Two uses of `INPUT_METHOD_SERVICE` did not resolve in the `Studio` extension scope. Use the fully qualified `android.content.Context.INPUT_METHOD_SERVICE` constant.
+- The new-pack creation task declared its generated pack ID inside the background task but read the Activity's nullable `packId` field in the completion callback. Return the generated non-null pack ID from the task and use that returned value to save the sticker.
+
+These are compile-time wiring issues only. Keep the preview/persistence design, fix the references, and require a new exact-SHA Master Command CI pass before APK packaging.

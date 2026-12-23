@@ -929,7 +929,7 @@ private fun Studio.videoPreviewOverlay(id: String, emojiMode: Boolean) {
         .setPositiveButton(S.add_text, null))
     dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
     input.requestFocus()
-    input.post { (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+    input.post { (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
         ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT) }
     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
         val value = input.text.toString().trim()
@@ -959,7 +959,7 @@ private fun Studio.videoPreviewOverlay(id: String, emojiMode: Boolean) {
                 repo.updateLayers(id, project.layers + layer)
             }) { videoStickerPreview(id) }
             dialog.dismiss()
-            (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+            (getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
                 ?.hideSoftInputFromWindow(input.windowToken, 0)
         }.onFailure(::report)
     }
@@ -994,11 +994,11 @@ private fun Studio.saveVideoStickerToPack(id: String) {
                         work({
                             var stamp = System.currentTimeMillis()
                             while (filesDir.child("v" + stamp).exists()) stamp++
-                            val packId = "v" + stamp
-                            val dir = PackStore.edit(filesDir, packId, packTitle) { it.refreshTray() }
-                            repo.setPack(id, packId)
-                            dir
-                        }) { renderAndSaveVideoSticker(id, packId) }
+                            val createdPackId = "v" + stamp
+                            PackStore.edit(filesDir, createdPackId, packTitle) { it.refreshTray() }
+                            repo.setPack(id, createdPackId)
+                            createdPackId
+                        }) { createdPackId -> renderAndSaveVideoSticker(id, createdPackId) }
                     }
                 })
         }
