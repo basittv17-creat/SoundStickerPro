@@ -35,13 +35,15 @@ object LayerPainter {
             return RectF(left,p.ascent(),left+width,p.descent()+p.fontSpacing*(lines.size-1))
         }
         if (b == null) return RectF()
+        val sourceWidth=b.width*(l.cropRight-l.cropLeft)
+        val sourceHeight=b.height*(l.cropBottom-l.cropTop)
         val ratio = when (l.fit) {
-            Fit.FIT -> 512f/max(b.width,b.height)
-            Fit.CROP -> 512f/min(b.width,b.height)
-            Fit.LEGACY -> 512f*.72f/max(b.width,b.height)
+            Fit.FIT -> 512f/max(sourceWidth,sourceHeight)
+            Fit.CROP -> 512f/min(sourceWidth,sourceHeight)
+            Fit.LEGACY -> 512f*.72f/max(sourceWidth,sourceHeight)
         }
-        val w = b.width*ratio/2
-        val h = b.height*ratio/2
+        val w=sourceWidth*ratio/2
+        val h=sourceHeight*ratio/2
         return RectF(-w,-h,w,h)
     }
 
@@ -60,7 +62,13 @@ object LayerPainter {
                 val offset = l.brightness*2.55f
                 for (i in listOf(4,9,14)) matrix.array[i] += offset
                 p.colorFilter = ColorMatrixColorFilter(matrix)
-                c.drawBitmap(b,null,box,p)
+                val src=Rect(
+                    (l.cropLeft*b.width).toInt().coerceIn(0,b.width-1),
+                    (l.cropTop*b.height).toInt().coerceIn(0,b.height-1),
+                    (l.cropRight*b.width).toInt().coerceIn(1,b.width),
+                    (l.cropBottom*b.height).toInt().coerceIn(1,b.height)
+                )
+                c.drawBitmap(b,src,box,p)
             } else {
                 val p = textPaint(l)
                 l.text.lines().forEachIndexed { i, line ->
@@ -141,8 +149,8 @@ class ProjectCanvasView(
         val box = LayerPainter.bounds(layer,bitmap)
         if (!box.contains(localX,localY)) return false
         if (bitmap == null || !bitmap.hasAlpha() || bitmap.config == Bitmap.Config.HARDWARE) return true
-        val px = ((localX-box.left)*bitmap.width/box.width()).toInt().coerceIn(0,bitmap.width-1)
-        val py = ((localY-box.top)*bitmap.height/box.height()).toInt().coerceIn(0,bitmap.height-1)
+        val px=(layer.cropLeft*bitmap.width+(localX-box.left)*bitmap.width*(layer.cropRight-layer.cropLeft)/box.width()).toInt().coerceIn(0,bitmap.width-1)
+        val py=(layer.cropTop*bitmap.height+(localY-box.top)*bitmap.height*(layer.cropBottom-layer.cropTop)/box.height()).toInt().coerceIn(0,bitmap.height-1)
         return Color.alpha(bitmap.getPixel(px,py)) != 0
     }
 
