@@ -26,8 +26,19 @@ android {
         jvmTarget = '17'
     }
 
+    signingConfigs {
+        release {
+            def signingStorePath = System.getenv('KEYSTORE_PATH')
+            storeFile signingStorePath ? file(signingStorePath) : file("${rootDir}/upload-key.jks")
+            storePassword System.getenv('KEYSTORE_PASSWORD') ?: ''
+            keyAlias System.getenv('KEY_ALIAS') ?: ''
+            keyPassword System.getenv('KEY_PASSWORD') ?: ''
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
