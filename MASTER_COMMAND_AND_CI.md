@@ -592,3 +592,57 @@ The signed release workflow publishes two independent GitHub Actions artifacts (
 - `SoundStickerPro-Signed-APK` — contains only the signed `.apk`.
 
 Do not combine these artifacts. Both are retained for 14 days. Download each separately from the same successful signed-release workflow run's Artifacts section.
+
+
+## 17. Google Play technical compliance and release-artifact gate — 23 December 2026
+
+Keep this section current against official Google Play and Android documentation. Do not promise approval: GitHub can enforce source/build checks, while Console declarations, upload-key registration, version history, account testing and policy review remain owner/Google gates.
+
+### 17.1 Current Android submission baseline
+
+- Preserve application ID exactly: `com.SoundSticker.SoundStickerPro`.
+- Compile SDK 36 and target SDK 36 are required for new phone apps and app updates submitted from 31 August 2026. Recheck the official Target API policy on the day of submission.
+- Current minimum SDK is 29; do not raise it unless the product's supported-device policy intentionally changes.
+- Current versionCode is 1 and versionName is 1.0.0. Before each Play upload, confirm versionCode is strictly greater than the highest version code already uploaded for this package. Never auto-increment on every debug build or guess the Console's current value.
+- Keep Java/Kotlin-only implementation where possible. The final AAB must be inspected for native `.so` libraries. If any are introduced directly or through an SDK, verify 64-bit ABI coverage and 16 KB ELF alignment. AGP 8.10.1 is above the Android 16 KB-compatible AGP baseline, but it does not repair an incorrectly prebuilt native SDK by itself.
+- Keep permissions least-privilege. Current manifest permissions are INTERNET and RECORD_AUDIO; media selection uses Android's system picker. Adding a sensitive permission requires code review, prominent user context where applicable, privacy-policy/Data safety updates and any Play declaration.
+- Keep exported components explicit, sticker provider protected by `com.whatsapp.sticker.READ`, backup disabled, and cleartext traffic disabled.
+
+### 17.2 Mandatory automated Play release checks
+
+Run `python3 scripts/verify_play_release.py --source-only` during Master Command CI. The check must fail closed for:
+- changed application ID;
+- compileSdk/targetSdk below 36;
+- invalid versionCode range;
+- unexpected/missing manifest permissions;
+- incorrect launcher/provider export and permission configuration;
+- backup or cleartext traffic being re-enabled;
+- missing app privacy-policy source.
+
+Before publishing artifacts, the signed-release workflow must:
+1. Validate the decoded upload keystore, password, exact alias and PrivateKeyEntry without printing secrets.
+2. Prove the private-key password can unlock the signing key.
+3. Run unit tests, Kotlin compilation and Android lint.
+4. Build one Release AAB and one Release APK.
+5. Validate the AAB with pinned Bundletool, dump its base manifest/config and compare package name, minSdk, targetSdk, versionCode and versionName with source configuration.
+6. Verify AAB signature with jarsigner and APK signature with apksigner.
+7. Inspect the AAB for native libraries; if present, require 64-bit ABI coverage and 16 KB ELF/page alignment.
+8. Upload two independent artifacts: `SoundStickerPro-Signed-AAB` and `SoundStickerPro-Signed-APK`, each downloaded as a separate ZIP.
+9. Delete the runner's temporary keystore, CSR and diagnostic files even if a prior step fails.
+
+### 17.3 Upload-key identity rules
+
+- The GitHub key is expected to be the registered Play **upload key**. With Play App Signing enabled, Google retains the app-signing key and uses it to sign APKs delivered to users.
+- A successful `keytool` check proves only that a keystore can be opened and the alias holds a private key. It does not prove the certificate is registered in the selected Play Console app.
+- Compare the SHA-256 fingerprint of the upload certificate with Play Console > App integrity > Upload key certificate. If different, stop and use the official upload-key reset flow; do not invent or rotate keys.
+- Current repository secrets: `KEYSTORE_BASE64`, `KEY_ALIAS`, `KEY_PASSWORD`. The current workflow maps `KEY_PASSWORD` to the keystore password too, as the owner confirmed both passwords are the same. Never write any secret value to the repository or logs.
+
+### 17.4 Play Console owner checklist
+
+Complete and maintain the expanded `STORE_RELEASE_CHECKLIST.md`: privacy policy URL in both listing and app, accurate Data safety answers including every SDK, ads declaration, target audience/Families declarations if relevant, content rating, reviewer app-access instructions, category/contact details, store listing assets, country/pricing settings, account/developer verification and all outstanding App content declarations.
+
+The owner's personal developer account was created after 13 November 2023. Production access therefore requires a closed test with at least 12 opted-in testers continuously for at least 14 days, followed by the production-access application and its readiness questions. This cannot be completed by code or GitHub Actions.
+
+### 17.5 Do not falsely mark release complete
+
+A passing CI and valid signatures are not Play approval. Do not mark the app Play-ready until the registered upload-key fingerprint, versionCode history, actual AAB upload, Play Console pre-launch report, closed-test eligibility (where applicable), declarations and human device/WhatsApp tests have been verified.
