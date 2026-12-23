@@ -583,3 +583,12 @@ The workflow decodes the keystore only on the ephemeral GitHub runner, validates
 Never commit the keystore or passwords. Do not print secret values or certificate private material in logs. A successful workflow proves that the configured keystore and alias can sign the produced artifacts; it does not by itself prove that this certificate matches the Play Console's registered upload key. Compare the certificate SHA-256 fingerprint with Play Console > Setup > App integrity > Upload key certificate before uploading. If Play App Signing is enabled, Google retains the app-signing key and the locally held upload key signs uploads.
 
 Workflow URL: https://github.com/basittv17-creat/SoundStickerPro/actions/workflows/signed-release.yml
+
+
+### Separate signed release downloads
+
+The signed release workflow publishes two independent GitHub Actions artifacts (each downloaded by GitHub as its own ZIP):
+- `SoundStickerPro-Signed-AAB` — contains only the signed `.aab`.
+- `SoundStickerPro-Signed-APK` — contains only the signed `.apk`.
+
+Do not combine these artifacts. Both are retained for 14 days. Download each separately from the same successful signed-release workflow run's Artifacts section.
