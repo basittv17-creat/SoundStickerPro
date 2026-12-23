@@ -246,7 +246,7 @@ class Studio : Activity() {
         }
         appBar = LinearLayout(this).also(rootView::addView)
         label(s(S.app_name),22f,appBar).layoutParams = LinearLayout.LayoutParams(0,-2,1f)
-        appBar.addView(Button(this).apply {
+        bar.addView(Button(this).apply {
             text = "⋮"; textSize = 24f; contentDescription = s(S.menu)
             setOnClickListener { if (job == null) menu() }
         },dp(56),dp(56))
