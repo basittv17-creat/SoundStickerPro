@@ -275,3 +275,205 @@ A known third-party issue is documented at https://github.com/WhatsApp/stickers/
 The debug build now traces external ContentProvider requests without logging audio/image content. It records caller package, requested projection, returned cursor columns/row count, requested asset URI, MIME type, byte length and provider failures. An Android instrumentation test exercises a real MediaCodec Opus file through the app's ContentProvider, checks the sticker_sound_file_name mapping, verifies the descriptor bytes, replaces the sound and asserts image_data_version changes. This test must run on Android; CI compilation alone is not a runtime pass.
 
 Do not label the sound issue resolved until the user's actual WhatsApp client is identified by package and version and real playback is verified. When a debug APK is available, use Logcat tag SoundStickerPacks to check whether the client queried the sound column and opened the corresponding .opus URI. If the sound column is never requested, investigate the WhatsApp version/server rollout; if it is requested but the asset fetch fails, fix the provider error proven by these logs.
+
+---
+
+## 16. Authoritative UI redesign — SoundSticker Pro Create / Edit / Share
+
+**Design source:** the user-approved eight-screen UI collage attached to the 23 December 2026 design request. Treat that collage as the visual authority for screen composition, ordering, purple/lavender/gold identity, rounded cards, icon style and primary actions. The complete visual requirements are transcribed below so this master command remains actionable even when the original conversation attachment is not mounted in a coding environment. Recreate all screens using native Kotlin/Android UI code and vector/XML drawing; never display a screenshot inside the app or use a screenshot as a UI background.
+
+**Design authority:** the eight panels define the intended visual direction, screen order, primary actions and user journey. The written requirements below resolve implementation details and are mandatory where a static mockup cannot show behavior. Do not redesign the flow into a different navigation model without the user's approval.
+
+### 16.1 Product goal and non-negotiable preservation rules
+
+Redesign the first-launch experience around two clear choices:
+
+1. **My Stickers** — reopen the user's existing projects and saved sticker work.
+2. **Generate Stickers** — start a new creation from a picture or a video.
+
+The redesign is a new navigation and presentation layer over the existing app. It is not a replacement application and must not discard or rewrite working media, project or WhatsApp code.
+
+Preserve all current behavior and data, including:
+- Existing project records, project IDs, saved media, sticker packs, metadata, sound associations and history.
+- Picture import, static WebP creation, animated WebP creation and existing edit/export behavior.
+- Video import, frame rendering, trim/edit operations and audio extraction.
+- Audio recording, imported audio, video soundtrack extraction, audio trim, preview, Opus/M4A validation and sound attachment.
+- Current WhatsApp and WhatsApp Business pack integration, ContentProvider permissions, pack metadata and successful sound delivery.
+- Existing storage safeguards, cancellation, rollback, offline functionality, language resources, accessibility and tests.
+
+Do not remove or bypass `Studio`, `ProjectRepository`, `PackStore`, `Packs`, `PackEditor`, `Video`, `Composition`, `renderAudio()`, `validateSound()` or the existing media pipeline to make the new screens appear to work. Connect new controls to real existing operations or implement the missing operation end-to-end. No decorative buttons, fake completion states or no-op controls are allowed.
+
+### 16.2 Visual design system — follow the supplied collage
+
+Use the reference's purple / lavender / gold identity consistently:
+
+- Primary background: pale lavender / near-white, with subtle lavender gradients where practical.
+- Top bars and navigation surfaces: deep purple.
+- Primary buttons: vivid purple / violet gradient or a solid accessible purple.
+- Secondary highlight: warm gold/yellow, especially the Generate Stickers home action.
+- Text: very dark purple/near-black on light surfaces and white on deep-purple surfaces.
+- Success state: green check, used only after the save operation actually succeeds.
+- Cards and buttons: generously rounded corners, subtle borders/shadows, comfortable touch targets and uncluttered spacing.
+- Use one coherent icon family: simple vector icons for project/folder, image, video/clapperboard, crop, trim, rotate, reset, sound, save and share.
+- Keep the SoundSticker Pro logo/brand area visually prominent on Home, without crowding the two main actions.
+
+Approximate palette anchors (tune against the approved collage and keep contrast accessible):
+- Deep purple: `#25004B`
+- Primary violet: `#6500D8`
+- Supporting lavender: `#EBDDFF`
+- Pale lavender background: `#F8F3FF`
+- Gold accent: `#FFBE2E`
+- Main text: `#170B2B`
+- Success green: `#16B957`
+
+The collage is the visual guide, not an instruction to rasterize the UI. Draw screens with the repository's established native Android approach. Prefer code-built layouts and vector drawable XML; do not add PNG/JPEG screen backgrounds, mock screenshot assets, WebView, HTML, CSS or JavaScript.
+
+### 16.3 Screen 1 — Home
+
+Make this the first screen after app launch.
+
+- Display SoundSticker Pro brand/logo, with a short subtitle such as “Create • Edit • Share”.
+- Show exactly two dominant actions in the main content area:
+  - **My Stickers** — purple project button with a small project/folder-style icon and a short “Your Projects” subtitle.
+  - **Generate Stickers** — gold/yellow action button with a magic-wand or creation icon and a short “From Media” subtitle.
+- Retain a compact overflow/settings entry if needed for existing settings, language, privacy and help; do not add a third competing primary action.
+- The home screen should be visually simple and understandable immediately, including to first-time users.
+- Back navigation, app restart and state restoration must behave correctly.
+
+### 16.4 Screen 2 — Generate Stickers
+
+After tapping **Generate Stickers**, show two large, separate selection cards:
+
+1. **Picture to Sticker** — image icon; short instruction “Select a Photo / Create Sticker”.
+2. **Video to Stickers** — clapperboard/video icon; short instruction “Select a Video / Create Stickers”.
+
+Each card must open the actual corresponding Android media-selection flow. Picture selection must use the existing picture import pipeline and arrive at the picture editing/preview flow. Video selection must use the video gallery/selector defined below. Do not show an intermediate marketing screen or an inactive option.
+
+### 16.5 Screen 3 — Video Gallery and selection
+
+- Present a native gallery/grid of video thumbnails with readable duration labels and clear selection indicators.
+- Use Android's Storage Access Framework / supported media picker and durable URI handling; do not scan private app folders or ask for broad storage access unnecessarily.
+- Allow the user to select one video or multiple videos, up to **three videos in a single selection batch**.
+- Show the current selected count and a clear **Next** action. Keep Next disabled until at least one valid video has been selected.
+- Allow selection/deselection before proceeding. Explain unsupported or unavailable items without crashing.
+- Process each selected video as its own sticker output by default; do not silently join several unrelated videos into one animation.
+- For multiple selection, carry the selected clips into an ordered edit queue so the user can edit each selected video in turn, then review/save the resulting individual stickers together.
+- Preserve a stable mapping between each selected video, its trim/crop settings, extracted soundtrack and generated sticker. Cancelling one item must not corrupt the others or the existing saved projects.
+
+### 16.6 Screen 4 — Video Editor (crop, trim and clip-window navigation)
+
+This is the core new editing screen and must be genuinely interactive.
+
+**Preview / crop area**
+- Show the current frame from the selected video in a large preview canvas.
+- Provide a movable/resizable crop frame with corner/edge handles and a clear visual boundary.
+- Include the reference's aspect-ratio controls: **1:1**, **4:5** and **9:16**. Changing ratio updates the crop frame immediately.
+- Include **Crop**, **Trim**, **Rotate** and **Reset** actions. Each must change the edit state and preview; Reset must restore the original edit state for the current clip, not delete the source.
+- Preserve aspect ratio and never stretch video content. WhatsApp sticker export still has to produce the required square sticker canvas; map the chosen crop into the square output safely using the app's existing fit/fill/transparent-background behavior. Do not distort the subject to fake the selected crop ratio.
+
+**Timeline / trim window**
+- Provide a filmstrip or thumbnail timeline along the lower area.
+- Show the video's full duration and the currently selected start/end timestamps.
+- Provide two independently draggable trim handles to set the beginning and end of the chosen clip segment.
+- Let the user drag the selected trim window as a whole left/right along the entire original video's timeline. This is essential: a user with a 1-minute, 2-minute, 10-minute or longer source must be able to move the selection to a different scene without restarting the import.
+- Add a playhead/scrubber so the user can inspect different frames before choosing the desired moment.
+- The selected sticker segment must be **no longer than 10 seconds**. This is an output-duration maximum, not a requirement to limit the source video itself to 10 seconds. Display the selected duration and the 10-second ceiling clearly.
+- Validate start/end bounds, minimum usable duration, frame timestamps, audio offset and encoder constraints. Never silently change the selected segment.
+- Preview and final export must use the exact same trim window and crop transformation.
+
+**Sound**
+- Where the selected video contains audio, retain/extract the soundtrack for the same selected time range and keep it synchronized with the generated animated sticker.
+- Give the user a clear sound on/off or remove/replace option where supported. If the clip has no audio, say so and allow the existing audio-record/import flow without pretending a soundtrack exists.
+- Preserve the existing proven sound export path and WhatsApp pack integration. Validate the resulting sound format, duration and size through the existing shared validators.
+- If the source video has a long soundtrack, trim the sound to the sticker's exact selected interval; do not attach the first seconds of the full video's sound by mistake.
+
+**Done action**
+- A clear **Done** button commits the crop/trim settings for that selected clip and proceeds to preview or the next selected clip in the edit queue.
+- Editing must be non-destructive until the generated output has passed validation and is saved. Keep the original source media safe.
+
+### 16.7 Screen 5 — Sticker Preview and Save
+
+- Show the actual generated animated WebP sticker preview, not a static placeholder frame.
+- Provide a visible sound control when an audio track is attached. The user must be able to play/stop the audio before saving.
+- Show **Save Sticker** and **Share** actions with the same purple/white visual language as the reference.
+- Save Sticker must write a valid sticker and its optional sound into the correct project/pack, maintain the sticker-to-sound association and update the appropriate version/metadata.
+- For a batch of selected videos, show a review list/grid of the individual generated stickers and let the user save the selected outputs together or remove an output before committing.
+- Display validation failures (unsupported codec, missing audio, invalid animation, duration/size too large, storage full) as actionable errors. Never show “saved” before disk persistence and validation succeed.
+
+### 16.8 Screen 6 — Saved to My Stickers
+
+- After a successful save, show the reference's calm success composition: green check, “Sticker Saved!” and “Added to your My Stickers Project”, followed by an **OK** action.
+- This confirmation must be displayed only after the save transaction has succeeded.
+- OK returns to the relevant My Stickers/project view or the next item in the current batch.
+- Reopening the project after app restart must show the saved sticker and sound correctly.
+
+### 16.9 Screen 7 — Share Sticker
+
+- Provide separate, clearly labelled **WhatsApp** and **WhatsApp Business** choices, plus a More/share option when available.
+- Indicate whether the selected saved sticker has audio; only show “Sticker includes Audio / Sound” when a valid associated sound file exists.
+- Use the existing official sticker-pack hand-off and ContentProvider contract for sound stickers. Do not use ordinary image sharing as a substitute for sound-pack sharing.
+- Preserve the platform's minimum/maximum pack requirements and present a clear explanation when a pack cannot be added. Do not silently create placeholder or duplicate stickers.
+- Handle the case where either app is missing, cloned, disabled or unsupported. Make package choice explicit where the device offers multiple WhatsApp installations; never assume a chooser result means the pack was successfully added.
+- Report success only on a genuine success result from the supported flow. If the external app cancels or rejects the pack, retain the user's work and show an actionable message.
+
+### 16.10 Screen 8 — WhatsApp result (reference-only outcome)
+
+The final WhatsApp chat shown in the reference is an illustration of the desired user outcome, not an app-owned screen and not an integration API. Never draw a fake WhatsApp chat or claim that a message/sticker was sent automatically. The real acceptance check is that, after the user adds the pack and manually sends a sticker in WhatsApp, the received sticker plays its associated sound on a supported WhatsApp client.
+
+### 16.11 My Stickers — existing project gallery
+
+- The Home **My Stickers** action opens the existing saved-project gallery, not a new empty collection.
+- Keep existing project thumbnails, project names, rename/delete/reopen/edit behavior and saved content.
+- Add accessible create/open/edit/share affordances consistent with the new palette without changing project identifiers or the storage schema unless a tested migration is truly required.
+- Existing saved projects and sticker packs from earlier versions must still open. Add migration/compatibility tests if model or storage changes are unavoidable.
+- Provide sensible empty state guidance when the user has not created a project yet.
+
+### 16.12 Native implementation architecture and coding sequence
+
+Implement in small, reviewable stages using Kotlin and Android SDK APIs, retaining the current app architecture and exact application ID.
+
+1. **Inventory first:** inspect the latest `Studio`, existing navigation, `ProjectRepository`, `ProjectCanvasView`, media picker/import, `Video`, `Composition`, audio renderer, pack editor/provider, string resources and tests. Map every existing entry point before editing.
+2. **Design tokens and reusable native components:** define colors, typography, spacing, card/button styles, icon/vector resources, top bars, selected states, timeline handles and accessible labels in code/XML.
+3. **Home navigation:** make the two-action Home screen the launch entry point and connect My Stickers to the existing gallery.
+4. **Generate selection:** add the Picture to Sticker and Video to Stickers route cards, connected to real import operations.
+5. **Video picker:** implement one-to-three video selection, thumbnails/durations, selection state, cancellation and durable media references.
+6. **Video editor:** add true preview, crop frame, aspect ratios, trim start/end handles, moveable clip window, playhead, rotate/reset and synchronized audio extraction/trim.
+7. **Preview/save:** use the existing export/validation path; verify saved animated WebP and its sound association.
+8. **Share:** connect separate WhatsApp/Business buttons to the already-working pack sharing flow. Do not rewrite the ContentProvider or sound pipeline without test evidence.
+9. **Localization/accessibility:** add all new strings to English, Urdu and Hindi resources, preserve Urdu RTL, screen-reader labels, font scaling and keyboard/navigation behavior.
+10. **Verification:** run unit tests, instrumentation compilation, Kotlin compilation and lint. Perform the manual/device checks below. Fix regressions before committing.
+
+Do not introduce Jetpack Compose or another large UI framework only for this redesign if the current native UI approach can implement it cleanly. Do not add network dependencies, online accounts or new permissions for local editing unless a feature truly requires them and the reason is documented.
+
+### 16.13 Acceptance tests for the redesign
+
+Add automated tests for:
+- Home first-launch route exposes exactly My Stickers and Generate Stickers as the two dominant actions.
+- My Stickers opens existing project records and old saved projects remain readable.
+- Generate screen routes to picture and video selection correctly.
+- Video picker accepts one, two or three selections, rejects zero and more than three, preserves order and restores selection state safely.
+- Trim window start/end constraints, move-window behavior, maximum 10-second duration and source duration longer than 10 seconds.
+- Crop aspect ratio changes, rotation/reset, boundary constraints and no image/video distortion.
+- The preview's selected time range/crop matches the exported animation frame-for-frame within accepted rendering tolerance.
+- Video soundtrack extraction matches the exact selected video interval, remains synchronized and can be muted/replaced.
+- Saved stickers reopen after repository recreation and retain the correct sound association.
+- Share screen routes to the correct WhatsApp package and handles cancellation, missing app and failed external result without losing the project.
+- English/Urdu/Hindi resources are complete and RTL layout is usable.
+
+Manual/device acceptance:
+- Fresh install opens the new Home screen.
+- Existing installation upgrade retains all prior projects, packs and audio.
+- Generate Picture to Sticker works from gallery through save.
+- Generate Video to Stickers works with one video and with three videos.
+- For a long source video (at least one minute), user can move the trim window to an arbitrary later scene and create a clip segment no longer than 10 seconds.
+- User can crop in each ratio, rotate, reset, preview, and verify that export matches preview.
+- Sound from the selected video segment plays in preview and reaches WhatsApp with the sticker on a currently supported WhatsApp version.
+- My Stickers reopens the saved output after app restart.
+- WhatsApp and WhatsApp Business are tested separately; record app package/version and actual playback result.
+
+### 16.14 UI-phase completion and release rules
+
+This section is the approved implementation specification for the next UI-development phase. Merely adding this section to GitHub does **not** mean the UI has been implemented. Do not mark the redesign complete until the source changes exist, all acceptance criteria are tested as applicable, the exact final source commit is pushed to `main`, and Master Command CI passes for that commit.
+
+Keep the existing source-completion/release restrictions in sections 10–13 and the WhatsApp sound diagnosis in section 15. No APK/AAB is authorized by this documentation-only design update. Do not build an APK/AAB until a later implementation task has completed its source/CI gate and the release step is expressly authorized.
+
