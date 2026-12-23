@@ -39,7 +39,11 @@ data class EditorLayer(
     val volume: Int = 100,
     val effect: Effect = Effect.ORIGINAL,
     val fade: Int = 0,
-    val linked: String = ""
+    val linked: String = "",
+    val cropLeft: Float = 0f,
+    val cropTop: Float = 0f,
+    val cropRight: Float = 1f,
+    val cropBottom: Float = 1f
 ) {
     val motion get() = kind == LayerKind.VIDEO_FRAME && length > 0 || kind == LayerKind.STICKER && length > 0
     val visual get() = kind !in listOf(LayerKind.AUDIO, LayerKind.BACKGROUND)
@@ -91,6 +95,10 @@ object Layers {
             require(l.x in -.5f..1.5f && l.y in -.5f..1.5f && l.rotation.isFinite() && l.scale in .05f..10f)
             require(l.brightness in -100..100 && l.saturation in 0..200)
             require(l.rotation in -360f..360f && l.textSize in .02f.. .30f && l.strokeWidth in 0f..12f)
+            require(l.cropLeft.isFinite() && l.cropTop.isFinite() && l.cropRight.isFinite() && l.cropBottom.isFinite())
+            require(l.cropLeft in 0f..0.95f && l.cropTop in 0f..0.95f &&
+                l.cropRight in 0.05f..1f && l.cropBottom in 0.05f..1f &&
+                l.cropRight-l.cropLeft >= 0.05f && l.cropBottom-l.cropTop >= 0.05f)
             require(l.fontFamily in listOf("sans-serif","serif","monospace"))
             require(l.textAlignment in listOf("LEFT","CENTER","RIGHT"))
             require(l.start in 0..StickerRules.MAX_SOURCE_MS && l.length in 0..StickerRules.MAX_CLIP_MS)
@@ -251,7 +259,9 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
                     value("bold","false").toBooleanStrict(),value("italic","false").toBooleanStrict(),
                     value("fontFamily","sans-serif"),value("textAlignment","CENTER"), value("start","0").toInt(), value("length","0").toInt(),
                     value("delay","0").toInt(), value("volume","100").toInt(),
-                    Effect.valueOf(value("effect","ORIGINAL")), value("fade","0").toInt(), value("linked")
+                    Effect.valueOf(value("effect","ORIGINAL")), value("fade","0").toInt(), value("linked"),
+                    value("cropLeft","0").toFloat(), value("cropTop","0").toFloat(),
+                    value("cropRight","1").toFloat(), value("cropBottom","1").toFloat()
                 )
             }.also(Layers::validate)
         }
@@ -308,6 +318,8 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
                 set("shadow", l.shadow); set("start", l.start)
                 set("length", l.length); set("delay", l.delay); set("volume", l.volume)
                 set("effect", l.effect); set("fade", l.fade); set("linked", l.linked)
+                set("cropLeft",l.cropLeft); set("cropTop",l.cropTop)
+                set("cropRight",l.cropRight); set("cropBottom",l.cropBottom)
             }
         }
         write("layer.", project.layers)
