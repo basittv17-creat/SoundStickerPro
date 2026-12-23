@@ -13,7 +13,7 @@ fun Studio.pick(code: Int, vararg types: String) {
         type = types.singleOrNull() ?: "*/*"
         addCategory(Intent.CATEGORY_OPENABLE)
         putExtra(Intent.EXTRA_MIME_TYPES,types)
-        putExtra(Intent.EXTRA_ALLOW_MULTIPLE,code == 3)
+        putExtra(Intent.EXTRA_ALLOW_MULTIPLE,code == 3 || code == 5)
     },code)
 }
 
@@ -60,6 +60,31 @@ fun importBatch(root: File, cache: File, title: String, description: String, cou
 }
 
 fun Studio.receive(code: Int, data: Intent) {
+    if (code == 5) {
+        val clip = data.clipData
+        val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOfNotNull(data.data)
+        if (uris.isEmpty() || uris.size > 3 || uris.any { it.scheme != "content" }) { msg(S.batch_limit); return }
+        work({
+            val created = mutableListOf<String>()
+            try {
+                uris.forEachIndexed { index, uri ->
+                    checkpoint()
+                    val p = importProject(null,s(S.video_to_stickers)+" "+(index+1),video=true) {
+                        copyUri(uri,it,StickerRules.MAX_VIDEO_BYTES)
+                    }
+                    created += p.id
+                }
+                created
+            } catch (failure: Throwable) {
+                created.forEach { runCatching { repo.delete(it) } }
+                throw failure
+            }
+        },{ if (it is IllegalArgumentException || it is IllegalStateException) msg(S.unsupported) else report(it) }) { ids ->
+            videoQueue = ids
+            videoEditor(ids.first())
+        }
+        return
+    }
     if (code == 3) {
         val clip = data.clipData
         if (clip == null || !StickerRules.isValidPackSize(clip.itemCount)) { msg(S.select_batch); return }
