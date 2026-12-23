@@ -61,14 +61,28 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/soundsticker-upload.jks"
           test -s "$RUNNER_TEMP/soundsticker-upload.jks"
           chmod 600 "$RUNNER_TEMP/soundsticker-upload.jks"
-          keytool -list -v \
+
+          if ! keytool -list -v \
             -keystore "$RUNNER_TEMP/soundsticker-upload.jks" \
             -storepass "$KEYSTORE_PASSWORD" \
-            -alias "$KEY_ALIAS" > "$RUNNER_TEMP/keystore-check.txt"
-          grep -q "PrivateKeyEntry" "$RUNNER_TEMP/keystore-check.txt" || {
-            echo "The configured alias is not a PrivateKeyEntry."
+            -alias "$KEY_ALIAS" \
+            > "$RUNNER_TEMP/keystore-check.txt" \
+            2> "$RUNNER_TEMP/keytool-error.txt"; then
+            echo "::error::Keystore validation failed. Check the diagnostic below; secret values are not printed."
+            if grep -qiE 'password was incorrect|tampered with|password.*incorrect' "$RUNNER_TEMP/keytool-error.txt"; then
+              echo "::error::The keystore password was rejected. KEYSTORE_PASSWORD currently uses KEY_PASSWORD as the owner stated both are identical."
+            elif grep -qiE 'alias.*does not exist|does not contain.*alias' "$RUNNER_TEMP/keytool-error.txt"; then
+              echo "::error::KEY_ALIAS does not exist in this keystore. Correct the KEY_ALIAS repository secret."
+            else
+              sed -E 's/(password|storepass|keypass)[=: ]+[^ ]+/\1=[REDACTED]/Ig' "$RUNNER_TEMP/keytool-error.txt"
+            fi
             exit 1
-          }
+          fi
+
+          if ! grep -q "PrivateKeyEntry" "$RUNNER_TEMP/keystore-check.txt"; then
+            echo "::error::The configured alias exists but is not a PrivateKeyEntry; this is not a usable signing private-key entry."
+            exit 1
+          fi
           echo "Signing keystore and alias verified; private data is not printed."
           echo "KEYSTORE_PATH=$RUNNER_TEMP/soundsticker-upload.jks" >> "$GITHUB_ENV"
 
