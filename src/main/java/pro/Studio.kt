@@ -36,6 +36,8 @@ class Studio : Activity() {
     var recording: File? = null
     var recordDialog: AlertDialog? = null
     var player: MediaPlayer? = null
+    var stickerAnimation: android.graphics.drawable.AnimatedImageDrawable? = null
+    var resumeVideoStickerPreview: (() -> Unit)? = null
     private var tutorial: Int? = null
     private var persisting = false
     private var job: Future<*>? = null
@@ -182,7 +184,10 @@ class Studio : Activity() {
         screen = next
         if (next !in listOf("editor","video-editor")) { projectId = null; selected = null }
         if (next != "pack") packId = null
-        val videoMode = next == "video-editor"
+        stickerAnimation?.stop()
+        stickerAnimation = null
+        resumeVideoStickerPreview = null
+        val videoMode = next == "video-editor" || next == "video-preview"
         if (::rootView.isInitialized) {
             rootView.setBackgroundColor(if (videoMode) 0xff170827.toInt() else 0xfff6f4ff.toInt())
             appBar.visibility = if (videoMode) View.GONE else View.VISIBLE
@@ -272,6 +277,7 @@ class Studio : Activity() {
             when (screen) {
                 "editor" -> openProject(checkNotNull(projectId))
                 "video-editor" -> videoEditor(checkNotNull(projectId))
+                "video-preview" -> videoStickerPreview(checkNotNull(projectId))
                 "gallery" -> projectGallery()
                 "generate" -> generateScreen()
                 "pack" -> pack(filesDir.child(checkNotNull(packId)))
@@ -342,6 +348,7 @@ class Studio : Activity() {
 
     override fun onResume() {
         super.onResume()
+        resumeVideoStickerPreview?.invoke()
         if (prefs.getBoolean("onboarding_complete",false) && tutorial == null) updates(false)
     }
 
@@ -411,6 +418,7 @@ class Studio : Activity() {
 
     override fun onStop() {
         endRecording(false)
+        stickerAnimation?.stop()
         stopAudio()
         foreground = false
         runCatching { playManager?.unregisterListener(installListener) }
@@ -424,7 +432,13 @@ class Studio : Activity() {
         super.onDestroy()
     }
     private fun back() {
-        if (job == null) safe { if (screen == "home") finish() else home() }
+        if (job == null) safe {
+            when (screen) {
+                "home" -> finish()
+                "video-preview" -> videoEditor(checkNotNull(projectId))
+                else -> home()
+            }
+        }
     }
     override fun onBackPressed() = back()
 }

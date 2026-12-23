@@ -205,4 +205,22 @@
     <string name="video_source_length">पूरी वीडियो: %1$s</string>
     <string name="video_select_area">स्टिकर का क्षेत्र चुनें</string>
     <string name="video_sound_included">वीडियो की आवाज़ साथ और सिंक रहेगी</string>
+ 
+    <string name="video_preview_title">वीडियो स्टिकर प्रीव्यू</string>
+    <string name="video_preview_sound">इस स्टिकर के साथ आवाज़ भी चलेगी</string>
+    <string name="video_preview_no_sound">इस वीडियो में आवाज़ नहीं है</string>
+    <string name="video_pause">रोकें</string>
+    <string name="video_play">चलाएँ</string>
+    <string name="video_add_text">टेक्स्ट जोड़ें</string>
+    <string name="video_add_emojis">इमोजी</string>
+    <string name="video_save_pack">पैक में सेव करें</string>
+    <string name="video_text_hint">स्टिकर के लिए टेक्स्ट लिखें</string>
+    <string name="video_emoji_hint">इमोजी चुनें या और इमोजी के लिए कीबोर्ड इस्तेमाल करें</string>
+    <string name="video_text_required">पहले टेक्स्ट लिखें या इमोजी चुनें।</string>
+    <string name="video_choose_pack">एनिमेटेड स्टिकर पैक चुनें</string>
+    <string name="video_pack_required_title">पहले एनिमेटेड पैक बनाएँ</string>
+    <string name="video_pack_required_message">पहले एनिमेटेड स्टिकर पैक बनाएँ। आपका स्टिकर उसी पैक में सेव होगा। WhatsApp पर शेयर करने का विकल्प पैक में कम से कम ३ स्टिकर होने के बाद उपलब्ध होगा।</string>
+    <string name="video_pack_full_message">किसी एनिमेटेड पैक में एक और स्टिकर की जगह नहीं है। नया एनिमेटेड पैक बनाएँ या मौजूदा पैक में जगह खाली करें।</string>
+    <string name="video_create_pack">पैक बनाएँ</string>
+    <string name="video_pack_created">एनिमेटेड पैक बन गया। स्टिकर जोड़ने के लिए फिर से Done या Save in Pack दबाएँ।</string>
  </resources>

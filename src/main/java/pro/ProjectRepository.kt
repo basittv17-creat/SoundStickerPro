@@ -160,6 +160,14 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
     }
 
     @Synchronized
+    fun setPack(id: String, pack: String): EditorProject {
+        require(pack.isBlank() || StickerRules.isValidPackIdentifier(pack))
+        val state = checkNotNull(read(dir(id)))
+        if (state.project.pack == pack) return state.project
+        return commit(state.copy(project = state.project.copy(pack = pack)))
+    }
+
+    @Synchronized
     fun setCanvasColor(id: String, color: Int): EditorProject {
         val state = checkNotNull(read(dir(id)))
         if (state.project.canvasColor == color) return state.project

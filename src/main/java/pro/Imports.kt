@@ -265,10 +265,11 @@ fun Studio.stopAudio() {
     runCatching { previous?.release() }
 }
 
-fun Studio.play(bytes: ByteArray, started: () -> Unit = {}) {
+fun Studio.play(bytes: ByteArray, looping: Boolean = false, started: () -> Unit = {}) {
     stopAudio()
     val next = MediaPlayer()
     player = next
+    next.isLooping = looping
     try {
         next.setDataSource(object : MediaDataSource() {
             override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {

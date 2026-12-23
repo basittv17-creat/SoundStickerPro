@@ -535,3 +535,24 @@ The latest attempted APK workflow run `51305431132` did not reach APK packaging.
 Root cause: after the shared app bar was renamed from local `bar` to the Activity field `appBar` to support video-editor-specific chrome, the overflow-menu button was still added using the removed `bar` variable. This is a compile-time source error, not an APK packaging, signing or artifact-upload failure.
 
 Required fix: attach the overflow-menu button to `appBar`, then rerun source verification on the new exact main SHA. The APK workflow must remain gated and must build only after Master Command CI succeeds on that same SHA. Do not report an APK as available until its artifact is listed and confirmed.
+
+
+## 16.18 Video Sticker Preview, text/emoji overlays and pack-first save flow — 23 December 2026
+
+The user reviewed the project editor after the new video crop/trim screen and requested a dedicated final video-sticker preview instead of the generic static project canvas and its unrelated project controls.
+
+Implemented native flow:
+- After Done saves crop, rotation and trim in the existing ProjectRepository, the last selected video now opens a dedicated Video Sticker Preview screen. For a multi-video import queue, each video is still edited in turn and the final item opens the preview; each selected video remains its own project.
+- The preview is generated through the actual animated WebP export pipeline, decoded as AnimatedImageDrawable and starts automatically.
+- When the video has a linked audio layer, preview audio is rendered through the existing Sound pipeline using the same linked video trim window. The MediaPlayer and animated drawable start together and loop together. Pause/Play controls pause or resume both.
+- The preview has only the requested actions: Back to video crop/trim, Add Text, Emojis and Save in Pack, plus the top Done action. The action buttons use native rounded gradient/elevation styling and do not use screenshot assets.
+- Add Text opens the text keyboard and saves a real TEXT layer to the existing project. Emojis opens a keyboard-enabled input with quick emoji suggestions that can be inserted; selected emoji or typed text is saved as a real TEXT layer and rendered across the animation.
+- Save in Pack and top Done share the same real save operation. It renders the current project to animated WebP, renders/validates the linked sound, writes both with project metadata through PackStore's atomic edit transaction, validates the new sticker and refreshes the pack tray.
+- The project's default pack ID is now persisted through ProjectRepository.setPack. A pre-associated animated pack is used automatically; one eligible existing animated pack is selected automatically; multiple eligible animated packs prompt for a choice. If no animated pack exists (or all are full), the app clearly asks the user to create an animated pack first. After the user names the new pack, the app associates it with the project and immediately saves the sticker that triggered the prompt into that pack.
+- The normal pack detail screen remains responsible for WhatsApp / WhatsApp Business. Its existing official validation enforces 3–30 stickers; it exposes the share actions only after at least three valid stickers are saved. The preview does not attempt to bypass the official pack contract or send an individual sound sticker as an ordinary image.
+- English, Urdu and Hindi resources were added for the new screen and prompts. A ProjectRepository persistence test covers setting and clearing the default pack association.
+
+Verification and release:
+- Re-run Master Command CI after the new source commit. Required checks are unit tests, Kotlin compilation, Android test Kotlin compilation and lint.
+- The separate Debug APK workflow is automatically gated on a successful CI result for the exact same main SHA. Do not distribute a new APK unless that workflow produces and lists its artifact.
+- Physical-device tests remain required: automatic animated playback, pause/resume, sound synchronization, text/emoji rendering across frames, save to an existing pack, create-pack prompt, and WhatsApp availability only after the third valid sticker.

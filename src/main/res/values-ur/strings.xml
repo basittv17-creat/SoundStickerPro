@@ -205,4 +205,22 @@
     <string name="video_source_length">مکمل ویڈیو: %1$s</string>
     <string name="video_select_area">اسٹیکر کا حصہ منتخب کریں</string>
     <string name="video_sound_included">ویڈیو کی آواز ساتھ اور ہم آہنگ رہے گی</string>
+ 
+    <string name="video_preview_title">ویڈیو اسٹیکر کا پیش نظارہ</string>
+    <string name="video_preview_sound">اس اسٹیکر کے ساتھ آواز بھی چلے گی</string>
+    <string name="video_preview_no_sound">اس ویڈیو میں آواز موجود نہیں</string>
+    <string name="video_pause">روکیں</string>
+    <string name="video_play">چلائیں</string>
+    <string name="video_add_text">عبارت شامل کریں</string>
+    <string name="video_add_emojis">ایموجیز</string>
+    <string name="video_save_pack">پیک میں محفوظ کریں</string>
+    <string name="video_text_hint">اسٹیکر کے لیے عبارت لکھیں</string>
+    <string name="video_emoji_hint">ایموجی منتخب کریں یا مزید کے لیے کی بورڈ استعمال کریں</string>
+    <string name="video_text_required">پہلے عبارت لکھیں یا ایموجی منتخب کریں۔</string>
+    <string name="video_choose_pack">اینیمیٹڈ اسٹیکر پیک منتخب کریں</string>
+    <string name="video_pack_required_title">پہلے اینیمیٹڈ پیک بنائیں</string>
+    <string name="video_pack_required_message">پہلے اینیمیٹڈ اسٹیکر پیک بنائیں۔ آپ کا اسٹیکر اسی پیک میں محفوظ ہوگا۔ WhatsApp پر شیئر کرنے کا اختیار پیک میں کم از کم ۳ اسٹیکر ہونے کے بعد دستیاب ہوگا۔</string>
+    <string name="video_pack_full_message">کسی اینیمیٹڈ پیک میں مزید اسٹیکر کی جگہ نہیں۔ نیا اینیمیٹڈ پیک بنائیں یا موجودہ پیک میں جگہ خالی کریں۔</string>
+    <string name="video_create_pack">پیک بنائیں</string>
+    <string name="video_pack_created">اینیمیٹڈ پیک بن گیا۔ اسٹیکر شامل کرنے کے لیے دوبارہ مکمل یا پیک میں محفوظ کریں دبائیں۔</string>
  </resources>

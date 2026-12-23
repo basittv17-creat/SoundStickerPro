@@ -39,6 +39,21 @@ class ProjectRepositoryTest {
         }
     }
 
+    @Test fun videoStickerPackAssignmentPersistsAcrossRepositoryRecreation() {
+        val root = createTempDir(prefix = "sound-project-pack")
+        try {
+            val repo = ProjectRepository(root)
+            val project = repo.create("Video sticker", "video_pack")
+            val assigned = repo.setPack(project.id, "v1735000000000")
+            assertEquals("v1735000000000", assigned.pack)
+            assertEquals("v1735000000000", ProjectRepository(root).load(project.id)!!.pack)
+            val cleared = ProjectRepository(root).setPack(project.id, "")
+            assertEquals("", cleared.pack)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun undoRedoAndReorderWork() {
         val root = createTempDir(prefix = "sound-history")
         try {

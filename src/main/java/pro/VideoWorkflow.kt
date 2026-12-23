@@ -1,7 +1,19 @@
 package pro
 
+import android.app.AlertDialog
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
+import java.nio.ByteBuffer
+import android.widget.ScrollView
+import android.widget.ImageView
+import android.widget.HorizontalScrollView
+import android.widget.FrameLayout
+import android.widget.EditText
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.text.InputType
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -394,7 +406,7 @@ fun Studio.videoEditor(id: String) {
                 if (remaining.isNotEmpty()) videoEditor(remaining.first())
                 else {
                     videoQueue = emptyList()
-                    openProject(id)
+                    videoStickerPreview(id)
                 }
             }
         }
@@ -653,6 +665,383 @@ private fun Studio.loadVideoFrame(source: String, timeMs: Int, view: VideoCropVi
             if (isDestroyed || isFinishing || view.parent == null) frame?.recycle()
             else if (frame != null) view.setFrame(frame)
             else msg(S.unsupported)
+        }
+    }
+}
+
+private data class VideoStickerPreviewLoad(
+    val project: EditorProject,
+    val drawable: AnimatedImageDrawable,
+    val sound: ByteArray?
+)
+
+private data class VideoStickerOutput(val image: ByteArray, val sound: ByteArray?)
+
+private fun Studio.previewRaisedButton(
+    icon: String,
+    title: String,
+    action: () -> Unit,
+    compact: Boolean = false
+): LinearLayout {
+    val card = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        isClickable = true
+        isFocusable = true
+        elevation = dp(if (compact) 5 else 9).toFloat()
+        setPadding(dp(4), dp(if (compact) 8 else 12), dp(4), dp(if (compact) 8 else 12))
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xff8545ff.toInt(), 0xff4c12bd.toInt(), 0xff390b98.toInt())
+        ).apply {
+            cornerRadius = dp(17).toFloat()
+            setStroke(dp(1), 0x88e7d5ff.toInt())
+        }
+        addView(TextView(this@previewRaisedButton).apply {
+            text = icon
+            textSize = if (compact) 23f else 27f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(-1, dp(if (compact) 28 else 34)))
+        addView(TextView(this@previewRaisedButton).apply {
+            text = title
+            textSize = if (compact) 12f else 14f
+            gravity = Gravity.CENTER
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            maxLines = 2
+        }, LinearLayout.LayoutParams(-1, -2))
+        setOnClickListener { safe(action) }
+    }
+    return card
+}
+
+fun Studio.videoStickerPreview(id: String) {
+    work({
+        val project = checkNotNull(repo.load(id)).withLegacyAnimations()
+        require(project.layers.any { it.kind == LayerKind.VIDEO_FRAME && it.motion && it.visible })
+        val image = exportImage(project.scene())
+        require(Webp.parse(image).animated)
+        val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(image)))
+        require(drawable is AnimatedImageDrawable)
+        drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+        VideoStickerPreviewLoad(project, drawable, renderAudio(project.layers))
+    }, { report(it); openProject(id) }) { result ->
+        clear("video-preview")
+        projectId = id
+        body.setPadding(dp(12), 0, dp(12), dp(14))
+        stickerAnimation = result.drawable
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(4), dp(2), dp(4))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xff281047.toInt(), 0xff18082f.toInt())
+            ).apply { cornerRadius = dp(16).toFloat() }
+        }
+        val back = TextView(this).apply {
+            text = "‹"
+            textSize = 34f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = s(S.back)
+            setOnClickListener { safe { videoEditor(id) } }
+        }
+        header.addView(back, LinearLayout.LayoutParams(dp(48), dp(54)))
+        val heading = TextView(this).apply {
+            text = s(S.video_preview_title)
+            textSize = 18f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL
+            isAccessibilityHeading = true
+        }
+        header.addView(heading, LinearLayout.LayoutParams(0, dp(54), 1f))
+        val done = TextView(this).apply {
+            text = "✓  " + s(S.video_done)
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            elevation = dp(7).toFloat()
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xff9957ff.toInt(), 0xff5b16d0.toInt())
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), 0x99ffffff.toInt())
+            }
+            contentDescription = s(S.video_done)
+            setOnClickListener { safe { saveVideoStickerToPack(id) } }
+        }
+        header.addView(done, LinearLayout.LayoutParams(-2, dp(42)))
+        body.addView(header, LinearLayout.LayoutParams(-1, dp(62)).apply { bottomMargin = dp(12) })
+
+        val previewFrame = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xff32134f.toInt(), 0xff10091b.toInt())
+            ).apply {
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), 0xffa978ff.toInt())
+            }
+            elevation = dp(5).toFloat()
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+        }
+        val imageView = ImageView(this).apply {
+            contentDescription = s(S.video_preview_title)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageDrawable(result.drawable)
+        }
+        previewFrame.addView(imageView, FrameLayout.LayoutParams(-1, -1))
+        val pause = TextView(this).apply {
+            text = "Ⅱ"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = s(S.video_pause)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xdd390d79.toInt())
+                setStroke(dp(2), Color.WHITE)
+            }
+            elevation = dp(12).toFloat()
+        }
+        previewFrame.addView(pause, FrameLayout.LayoutParams(dp(62), dp(62), Gravity.CENTER))
+        body.addView(previewFrame, LinearLayout.LayoutParams(-1, dp(360)).apply {
+            bottomMargin = dp(10)
+        })
+
+        val soundLabel = TextView(this).apply {
+            text = s(if (result.sound == null) S.video_preview_no_sound else S.video_preview_sound)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(if (result.sound == null) 0xffd1c4e9.toInt() else 0xffaef3c8.toInt())
+            setPadding(dp(4), dp(4), dp(4), dp(8))
+        }
+        body.addView(soundLabel, LinearLayout.LayoutParams(-1, -2))
+
+        var playing = true
+        var audioReady = false
+        fun updatePause() {
+            pause.text = if (playing) "Ⅱ" else "▶"
+            pause.contentDescription = s(if (playing) S.video_pause else S.video_play)
+        }
+        fun startPlayback() {
+            if (isDestroyed || isFinishing || screen != "video-preview") return
+            playing = true
+            audioReady = false
+            result.drawable.stop()
+            if (result.sound == null) {
+                result.drawable.start()
+            } else {
+                play(result.sound, started = {
+                    audioReady = true
+                    if (playing && stickerAnimation === result.drawable) result.drawable.start()
+                    else runCatching { player?.pause() }
+                }, looping = true)
+            }
+            updatePause()
+        }
+        pause.setOnClickListener {
+            safe {
+                if (playing) {
+                    playing = false
+                    result.drawable.stop()
+                    if (audioReady) runCatching { player?.pause() }
+                } else {
+                    playing = true
+                    if (result.sound == null) result.drawable.start()
+                    else if (audioReady && player != null) {
+                        runCatching { player?.start() }
+                        result.drawable.start()
+                    } else startPlayback()
+                }
+                updatePause()
+            }
+        }
+        resumeVideoStickerPreview = ::startPlayback
+        startPlayback()
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        fun addAction(icon: String, label: Int, action: () -> Unit) {
+            val item = previewRaisedButton(icon, s(label), action, true)
+            actions.addView(item, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+            })
+        }
+        addAction("T", S.video_add_text) { videoPreviewOverlay(id, false) }
+        addAction("☺", S.video_add_emojis) { videoPreviewOverlay(id, true) }
+        addAction("▣", S.video_save_pack) { saveVideoStickerToPack(id) }
+        body.addView(actions, LinearLayout.LayoutParams(-1, dp(88)).apply {
+            topMargin = dp(8)
+        })
+    }
+}
+
+private fun Studio.videoPreviewOverlay(id: String, emojiMode: Boolean) {
+    val input = EditText(this).apply {
+        hint = s(if (emojiMode) S.video_emoji_hint else S.video_text_hint)
+        textSize = 20f
+        minHeight = dp(68)
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+    }
+    val column = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(8), dp(18), dp(6))
+    }
+    if (emojiMode) {
+        val palette = listOf("😀", "😂", "😍", "🥰", "😎", "🤩", "😇", "🤗", "😜", "😭", "❤️", "💖",
+            "🔥", "👍", "👏", "🎉", "✨", "💯", "🙏", "🌹", "🤝", "⭐", "🌙", "⚡")
+        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        palette.forEach { emoji ->
+            val chip = TextView(this).apply {
+                text = emoji
+                textSize = 25f
+                gravity = Gravity.CENTER
+                setPadding(dp(7), dp(8), dp(7), dp(8))
+                setOnClickListener {
+                    val start = input.selectionStart.coerceAtLeast(0)
+                    input.text.insert(start, emoji)
+                    input.setSelection((start + emoji.length).coerceAtMost(input.text.length))
+                }
+            }
+            row.addView(chip, LinearLayout.LayoutParams(dp(48), dp(52)))
+        }
+        scroll.addView(row)
+        column.addView(scroll, LinearLayout.LayoutParams(-1, dp(56)))
+    }
+    column.addView(input, LinearLayout.LayoutParams(-1, -2))
+    val dialog = dialog(AlertDialog.Builder(this)
+        .setTitle(if (emojiMode) S.video_add_emojis else S.video_add_text)
+        .setView(column)
+        .setNegativeButton(S.cancel, null)
+        .setPositiveButton(S.add_text, null))
+    dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+    input.requestFocus()
+    input.post { (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+        ?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT) }
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val value = input.text.toString().trim()
+        if (value.isBlank()) {
+            input.error = s(S.video_text_required)
+            return@setOnClickListener
+        }
+        runCatching {
+            work({
+                val project = checkNotNull(repo.load(id))
+                require(project.layers.size < 100)
+                val layer = EditorLayer(
+                    id = newId(),
+                    kind = LayerKind.TEXT,
+                    source = "",
+                    text = value,
+                    x = 0.5f,
+                    y = 0.5f,
+                    textSize = if (emojiMode) .19f else .10f,
+                    textColor = Color.WHITE,
+                    strokeColor = 0xff24122f.toInt(),
+                    strokeWidth = if (emojiMode) 1.5f else 2f,
+                    shadow = true,
+                    bold = !emojiMode,
+                    textAlignment = "CENTER"
+                )
+                repo.updateLayers(id, project.layers + layer)
+            }) { videoStickerPreview(id) }
+            dialog.dismiss()
+            (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+                ?.hideSoftInputFromWindow(input.windowToken, 0)
+        }.onFailure(::report)
+    }
+}
+
+private fun Studio.saveVideoStickerToPack(id: String) {
+    val project = repo.load(id) ?: run { msg(S.missing); return }
+    val packs = PackStore.list(filesDir).filter { it.name.startsWith("v") }
+    val eligible = packs.filter { it.items().size < StickerRules.MAX_STICKERS_PER_PACK }
+    val selected = eligible.firstOrNull { it.name == project.pack }
+    when {
+        selected != null -> renderAndSaveVideoSticker(id, selected.name)
+        eligible.size == 1 -> {
+            repo.setPack(id, eligible.single().name)
+            renderAndSaveVideoSticker(id, eligible.single().name)
+        }
+        eligible.size > 1 -> choose(s(S.video_choose_pack), eligible.map {
+            it.displayTitle() + " · " + it.items().size + "/" + StickerRules.MAX_STICKERS_PER_PACK
+        }) { index ->
+            repo.setPack(id, eligible[index].name)
+            renderAndSaveVideoSticker(id, eligible[index].name)
+        }
+        else -> {
+            val title = if (packs.isEmpty()) S.video_pack_required_title else S.pack_limit
+            val message = if (packs.isEmpty()) S.video_pack_required_message else S.video_pack_full_message
+            dialog(AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setNegativeButton(S.cancel, null)
+                .setPositiveButton(S.video_create_pack) { _, _ ->
+                    name(title = S.pack_name) { packTitle ->
+                        work({
+                            var stamp = System.currentTimeMillis()
+                            while (filesDir.child("v" + stamp).exists()) stamp++
+                            val packId = "v" + stamp
+                            val dir = PackStore.edit(filesDir, packId, packTitle) { it.refreshTray() }
+                            repo.setPack(id, packId)
+                            dir
+                        }) { renderAndSaveVideoSticker(id, packId) }
+                    }
+                })
+        }
+    }
+}
+
+private fun Studio.renderAndSaveVideoSticker(id: String, packId: String) {
+    work({
+        val project = checkNotNull(repo.load(id)).withLegacyAnimations()
+        val image = exportImage(project.scene())
+        require(Webp.parse(image).animated)
+        val sound = renderAudio(project.layers)
+        if (sound != null) {
+            val checkFile = File.createTempFile("preview-sound", ".opus", cacheDir)
+            try {
+                checkFile.writeBytes(sound)
+                validateSound(checkFile)
+            } finally {
+                checkFile.delete()
+            }
+        }
+        project to VideoStickerOutput(image, sound)
+    }) { (project, output) ->
+        stickerAnimation?.stop()
+        stopAudio()
+        work({
+            PackStore.edit(filesDir, packId) { stage ->
+                require(stage.items().size < StickerRules.MAX_STICKERS_PER_PACK)
+                var stamp = System.currentTimeMillis()
+                while (stage.child(stamp.toString() + ".webp").exists()) stamp++
+                val sticker = stage.child(stamp.toString() + ".webp")
+                sticker.atomic { it.write(output.image) }
+                output.sound?.let { bytes ->
+                    val voice = sticker.sound()
+                    voice.atomic { it.write(bytes) }
+                }
+                StickerMetadataStore.write(sticker, project.metadata.checked())
+                validateSticker(sticker, true)
+                stage.refreshTray()
+            }
+        }) { dir ->
+            repo.setPack(id, packId)
+            pack(dir)
         }
     }
 }

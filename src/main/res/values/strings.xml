@@ -205,4 +205,22 @@
     <string name="video_source_length">Full video: %1$s</string>
     <string name="video_select_area">Select Sticker Area</string>
     <string name="video_sound_included">Video soundtrack stays linked and synchronized</string>
+ 
+    <string name="video_preview_title">Video Sticker Preview</string>
+    <string name="video_preview_sound">Sound plays with this sticker</string>
+    <string name="video_preview_no_sound">This video has no soundtrack</string>
+    <string name="video_pause">Pause</string>
+    <string name="video_play">Play</string>
+    <string name="video_add_text">Add Text</string>
+    <string name="video_add_emojis">Emojis</string>
+    <string name="video_save_pack">Save in Pack</string>
+    <string name="video_text_hint">Enter text for your sticker</string>
+    <string name="video_emoji_hint">Choose an emoji or use the keyboard for more</string>
+    <string name="video_text_required">Enter text or choose an emoji first.</string>
+    <string name="video_choose_pack">Choose animated sticker pack</string>
+    <string name="video_pack_required_title">Create an animated pack first</string>
+    <string name="video_pack_required_message">Create an animated sticker pack first. Your sticker will be saved in that pack. WhatsApp sharing becomes available after the pack contains at least 3 stickers.</string>
+    <string name="video_pack_full_message">No animated pack has room for another sticker. Create another animated pack or free space in an existing one.</string>
+    <string name="video_create_pack">Create Pack</string>
+    <string name="video_pack_created">Animated pack created. Tap Done or Save in Pack again to add this sticker.</string>
  </resources>
