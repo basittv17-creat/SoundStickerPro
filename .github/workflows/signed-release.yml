@@ -95,13 +95,20 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "${apks[0]}"
           echo "Signed AAB and APK verification passed."
 
-      - name: Upload signed AAB and APK
+      - name: Upload signed AAB as its own ZIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SoundStickerPro-Signed-Release
-          path: |
-            build/outputs/bundle/release/*.aab
-            build/outputs/apk/release/*.apk
+          name: SoundStickerPro-Signed-AAB
+          path: build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload signed APK as its own ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoundStickerPro-Signed-APK
+          path: build/outputs/apk/release/*.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
