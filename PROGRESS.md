@@ -91,3 +91,15 @@ Correction applied in the next source revision:
 - Both input-method service lookups now use `android.content.Context.INPUT_METHOD_SERVICE`.
 - The create-pack task returns its generated pack ID; the completion callback uses that non-null returned value to render and save the new animated sticker.
 Re-run Master Command CI and the exact-SHA APK workflow after this correction. No device validation or APK availability is claimed until those checks pass.
+
+
+## 23 December 2026 — Google Play release readiness and signing diagnosis
+
+- Confirmed source configuration: applicationId `com.SoundSticker.SoundStickerPro`, compileSdk 36, targetSdk 36, minSdk 29, versionCode 1, versionName 1.0.0, JDK 17 / AGP 8.10.1.
+- Added `scripts/verify_play_release.py` and wired source metadata/manifest checks into Master Command CI.
+- Extended signed-release workflow to validate the Release AAB with Bundletool 1.18.3; compare the packaged AAB and APK package/SDK/version metadata to source; verify AAB/APK signatures; and inspect final AAB native libraries for 64-bit and 16 KB requirements when native code is present.
+- Kept separate signed ZIP artifacts: `SoundStickerPro-Signed-AAB` and `SoundStickerPro-Signed-APK`.
+- Latest signing diagnosis established that GitHub can open the uploaded keystore with the configured store password, but the configured `KEY_ALIAS` was not found/readable. AAB/APK build stages are therefore skipped. Do not claim release signing or Play upload readiness until the owner corrects the alias and the exact upload-certificate SHA-256 is compared to Play Console.
+- Added safer diagnostics to print only non-secret alias names, separately validate keystore password, alias/PrivateKeyEntry and private-key password. No password or keystore data is written to the repository.
+- Remaining owner gates: confirm alias and upload-key certificate in Play Console; confirm versionCode exceeds current Play history (repository currently uses 1); complete Data safety, privacy URL, Ads, target audience, content rating, store listing and any reviewer-access declarations; complete required closed test for the new personal developer account (12 testers continuously opted in for 14 days); perform real-device and pre-launch report review.
+- A green CI result and valid local signatures do not mean Google Play has approved the app.
