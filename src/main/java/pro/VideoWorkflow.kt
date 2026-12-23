@@ -501,11 +501,11 @@ fun Studio.videoEditor(id: String) {
                 marginEnd = dp(4)
             })
         }
-        val rangeText = darkText("", 13f, Color.WHITE, true)
-        val lengthText = darkText("", 12f, 0xffffd77a.toInt())
+        var rangeText: TextView? = null
+        var lengthText: TextView? = null
         fun updateTimelineLabels() {
-            rangeText.text = getString(S.video_clip_range, timelineClock(start), timelineClock(start + length))
-            lengthText.text = getString(
+            rangeText?.text = getString(S.video_clip_range, timelineClock(start), timelineClock(start + length))
+            lengthText?.text = getString(
                 S.video_selected_length,
                 String.format(java.util.Locale.getDefault(), "%.1f s", length / 1000f)
             )
@@ -543,8 +543,9 @@ fun Studio.videoEditor(id: String) {
         selectTool(0)
         modeText = darkText(s(S.video_crop_mode), 12f, 0xffc9b9df.toInt())
 
-        rangeText.text = ""
-        lengthText.text = ""
+        rangeText = darkText("", 13f, Color.WHITE, true)
+        lengthText = darkText("", 12f, 0xffffd77a.toInt())
+        updateTimelineLabels()
         darkText(getString(S.video_source_length, timelineClock(draft.duration)), 11f, 0xffc9b9df.toInt())
         val timelineView = VideoTimelineView(this, draft.duration, start, length) { nextStart, nextLength, nextPlayhead, settled ->
             start = nextStart
