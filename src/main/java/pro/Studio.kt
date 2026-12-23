@@ -23,6 +23,9 @@ class Studio : Activity() {
     private val prefs by lazy { getSharedPreferences("studio",0) }
     val repo by lazy { ProjectRepository(File(filesDir,"projects")) }
     lateinit var body: LinearLayout
+    lateinit var rootView: LinearLayout
+    lateinit var appBar: LinearLayout
+    lateinit var scrollContainer: ScrollView
     var projectId: String? = null
     var selected: String? = null
     var packId: String? = null
@@ -179,8 +182,20 @@ class Studio : Activity() {
         screen = next
         if (next !in listOf("editor","video-editor")) { projectId = null; selected = null }
         if (next != "pack") packId = null
+        val videoMode = next == "video-editor"
+        if (::rootView.isInitialized) {
+            rootView.setBackgroundColor(if (videoMode) 0xff170827.toInt() else 0xfff6f4ff.toInt())
+            appBar.visibility = if (videoMode) View.GONE else View.VISIBLE
+            window.statusBarColor = if (videoMode) 0xff170827.toInt() else 0xfff6f4ff.toInt()
+            window.navigationBarColor = if (videoMode) 0xff170827.toInt() else 0xfff6f4ff.toInt()
+            val lightBars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = if (videoMode)
+                window.decorView.systemUiVisibility and lightBars.inv()
+            else window.decorView.systemUiVisibility or lightBars
+        }
+        body.setPadding(0, 0, 0, dp(if (videoMode) 14 else 30))
         body.removeAllViews()
-        (body.parent as ScrollView).scrollTo(0,0)
+        if (::scrollContainer.isInitialized) scrollContainer.scrollTo(0,0)
     }
 
     fun <T> work(task: () -> T, failed: (Throwable) -> Unit = ::report, persist: Boolean = false, finish: (T) -> Unit) {
@@ -219,25 +234,26 @@ class Studio : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val root = LinearLayout(this).apply {
+        rootView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xfff6f4ff.toInt())
             layoutDirection = resources.configuration.layoutDirection
         }
-        root.setOnApplyWindowInsetsListener { v,i ->
+        rootView.setOnApplyWindowInsetsListener { v,i ->
             v.setPadding(dp(18)+i.systemWindowInsetLeft,i.systemWindowInsetTop,
                 dp(18)+i.systemWindowInsetRight,i.systemWindowInsetBottom)
             i
         }
-        val bar = LinearLayout(this).also(root::addView)
-        label(s(S.app_name),22f,bar).layoutParams = LinearLayout.LayoutParams(0,-2,1f)
+        appBar = LinearLayout(this).also(rootView::addView)
+        label(s(S.app_name),22f,appBar).layoutParams = LinearLayout.LayoutParams(0,-2,1f)
         bar.addView(Button(this).apply {
             text = "⋮"; textSize = 24f; contentDescription = s(S.menu)
             setOnClickListener { if (job == null) menu() }
         },dp(56),dp(56))
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0,0,0,dp(30)) }
-        root.addView(ScrollView(this).apply { addView(body) })
-        setContentView(root)
+        scrollContainer = ScrollView(this).apply { isFillViewport = true; addView(body) }
+        rootView.addView(scrollContainer)
+        setContentView(rootView)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0,backCallback!!)
         worker.execute {
             cacheDir.listFiles().orEmpty().filter {

@@ -508,3 +508,21 @@ Verification:
 - APK workflow must build only from the source commit that passed CI. Do not build or distribute an APK from a failed or unverified commit.
 - Do not remove or rewrite existing features while completing remaining visual polish and device-tested fixes.
 
+
+
+## 16.16 Video Editor screen-4 visual refinement — 23 December 2026
+
+The user reviewed the first implementation on a physical phone and requested that the video editor preview and editing controls match panel 4 of the approved eight-screen UI reference more closely. This refinement must preserve every existing media operation.
+
+Required implementation:
+- Replace the generic editor page header with a dedicated deep-purple **Edit Video / Done** top bar while the video editor is active. Restore the ordinary app header and pale-lavender app chrome on every other screen.
+- Use the reference's deep-purple editing stage, cleaner image preview, white square crop grips, compact Crop / Trim / Rotate / Reset tool tiles and clear selected-tool state.
+- Put a filmstrip timeline directly below the preview tools. It represents the entire source video, not only the first 10 seconds. Left and right draggable handles resize the segment; dragging inside the selected window moves the whole window; dragging outside it scrubs the playhead.
+- Keep the clip maximum at 10 seconds while allowing a 1-minute, 2-minute or longer source to be navigated to any later scene. Show selected start/end, selected duration, full source duration and the 10-second maximum.
+- Keep the reference's 1:1, 4:5 and 9:16 selection buttons below the timeline. Preserve rotation-aware aspect selection and the square sticker output pipeline.
+- Done must persist crop, rotation and trim values using the existing ProjectRepository and proceed to the next queued video or back to the existing project editor. Do not create a demo project or bypass the existing media/export path.
+- Preserve existing linked-video soundtrack association and synchronization. Clearly show whether an associated audio layer remains linked; do not silently detach or replace it.
+- New user-visible labels must exist in English, Urdu and Hindi. Source media remains non-destructive; never embed the reference screenshot as an app screen.
+- Add JVM coverage for long-source trim-window movement and timeline coordinate mapping. Keep the 10-second rule in shared VideoEditRules.
+
+The code changes, tests and verification state for this refinement are recorded in PROGRESS.md. This UI refinement is not an APK/AAB release authorization; do not package an APK/AAB in this source-change task.

@@ -181,7 +181,7 @@
     <string name="video_desc">ایک، دو یا تین ویڈیوز منتخب کریں</string>
     <string name="my_sticker_packs">میرے اسٹیکر پیکس</string>
     <string name="batch_limit">ایک سے تین ویڈیوز منتخب کریں۔</string>
-    <string name="video_editor_title">ویڈیو اسٹیکر ایڈیٹر</string>
+    <string name="video_editor_title">ویڈیو ایڈیٹ کریں</string>
     <string name="video_crop_help">فریم کے اندر انگلی سے اسے حرکت دیں۔ کونے کو کھینچ کر کراپ کریں۔ آخری اسٹیکر مربع ہوگا۔</string>
     <string name="ratio_square">مربع 1:1</string>
     <string name="ratio_portrait">پورٹریٹ 4:5</string>
@@ -193,4 +193,16 @@
     <string name="max_duration_hint">زیادہ سے زیادہ 10 سیکنڈ</string>
     <string name="save_changes_next">تبدیلیاں محفوظ کریں اور آگے جائیں</string>
     <string name="no_audio_track">اس ویڈیو میں آواز موجود نہیں۔ آپ پروجیکٹ ایڈیٹر میں ریکارڈ یا دوسری آڈیو شامل کر سکتے ہیں۔</string>
-</resources>
+
+    <string name="video_done">مکمل</string>
+    <string name="video_tool_crop">کراپ</string>
+    <string name="video_tool_trim">ٹرم</string>
+    <string name="video_tool_reset">ری سیٹ</string>
+    <string name="video_crop_mode">کراپ موڈ · فریم یا اس کے کونوں کو کھینچیں</string>
+    <string name="video_trim_mode">ٹرم موڈ · دونوں ہینڈلز یا منتخب حصے کو کھینچیں</string>
+    <string name="video_clip_range">منتخب کلپ: %1$s – %2$s</string>
+    <string name="video_selected_length">منتخب دورانیہ: %1$s · زیادہ سے زیادہ 10 سیکنڈ</string>
+    <string name="video_source_length">مکمل ویڈیو: %1$s</string>
+    <string name="video_select_area">اسٹیکر کا حصہ منتخب کریں</string>
+    <string name="video_sound_included">ویڈیو کی آواز ساتھ اور ہم آہنگ رہے گی</string>
+ </resources>

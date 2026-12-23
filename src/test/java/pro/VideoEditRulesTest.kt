@@ -33,4 +33,16 @@ class VideoEditRulesTest {
         assertEquals(10000, VideoEditRules.trimLength(120000, 90000, 12000))
         assertEquals(0, VideoEditRules.trimStart(12000, 10000, -100))
     }
+
+    @Test fun longVideoTrimWindowCanMoveWithoutChangingItsLength() {
+        assertEquals(90000, VideoEditRules.moveTrimWindow(120000, 5000, 10000, 85000))
+        assertEquals(110000, VideoEditRules.moveTrimWindow(120000, 90000, 10000, 50000))
+    }
+
+    @Test fun timelineCoordinatesMapAcrossTheEntireSourceVideo() {
+        assertEquals(0, VideoEditRules.timelineTimeAt(0f, 400f, 120000))
+        assertEquals(60000, VideoEditRules.timelineTimeAt(200f, 400f, 120000))
+        assertEquals(120000, VideoEditRules.timelineTimeAt(400f, 400f, 120000))
+        assertEquals(0, VideoEditRules.timelineTimeAt(-10f, 400f, 120000))
+    }
 }

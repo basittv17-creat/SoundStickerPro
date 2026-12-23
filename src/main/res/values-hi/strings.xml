@@ -181,7 +181,7 @@
     <string name="video_desc">एक, दो या तीन वीडियो चुनें</string>
     <string name="my_sticker_packs">मेरे स्टिकर पैक</string>
     <string name="batch_limit">एक से तीन वीडियो चुनें।</string>
-    <string name="video_editor_title">वीडियो स्टिकर एडिटर</string>
+    <string name="video_editor_title">वीडियो एडिट करें</string>
     <string name="video_crop_help">फ्रेम के अंदर खींचकर उसे आगे-पीछे करें। कोने को खींचकर क्रॉप करें। अंतिम स्टिकर वर्गाकार रहेगा।</string>
     <string name="ratio_square">वर्गाकार 1:1</string>
     <string name="ratio_portrait">पोर्ट्रेट 4:5</string>
@@ -193,4 +193,16 @@
     <string name="max_duration_hint">अधिकतम 10 सेकंड</string>
     <string name="save_changes_next">बदलाव सेव करें और आगे बढ़ें</string>
     <string name="no_audio_track">इस वीडियो में ऑडियो ट्रैक नहीं है। आप प्रोजेक्ट एडिटर में रिकॉर्ड या इंपोर्ट की गई ऑडियो जोड़ सकते हैं।</string>
-</resources>
+
+    <string name="video_done">हो गया</string>
+    <string name="video_tool_crop">क्रॉप</string>
+    <string name="video_tool_trim">ट्रिम</string>
+    <string name="video_tool_reset">रीसेट</string>
+    <string name="video_crop_mode">क्रॉप मोड · फ्रेम या उसके कोनों को खींचें</string>
+    <string name="video_trim_mode">ट्रिम मोड · दोनों हैंडल या चुने हुए हिस्से को खींचें</string>
+    <string name="video_clip_range">चुनी क्लिप: %1$s – %2$s</string>
+    <string name="video_selected_length">चुनी अवधि: %1$s · अधिकतम 10 सेकंड</string>
+    <string name="video_source_length">पूरी वीडियो: %1$s</string>
+    <string name="video_select_area">स्टिकर का क्षेत्र चुनें</string>
+    <string name="video_sound_included">वीडियो की आवाज़ साथ और सिंक रहेगी</string>
+ </resources>

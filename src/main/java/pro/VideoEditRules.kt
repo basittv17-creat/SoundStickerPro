@@ -40,6 +40,14 @@ object VideoEditRules {
         return requestedLengthMs.coerceIn(100, maximum)
     }
 
+    fun timelineTimeAt(x: Float, width: Float, durationMs: Int): Int {
+        require(x.isFinite() && width.isFinite() && width > 0f && durationMs >= 100)
+        return ((x / width).coerceIn(0f, 1f) * durationMs).toInt().coerceIn(0, durationMs)
+    }
+
+    fun moveTrimWindow(durationMs: Int, startMs: Int, lengthMs: Int, deltaMs: Int): Int =
+        trimStart(durationMs, lengthMs, (startMs.toLong() + deltaMs).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt())
+
     fun moveCrop(crop: CropBounds, dx: Float, dy: Float): CropBounds {
         val width = crop.right - crop.left
         val height = crop.bottom - crop.top

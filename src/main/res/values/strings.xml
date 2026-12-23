@@ -181,7 +181,7 @@
     <string name="video_desc">Choose one, two or three videos</string>
     <string name="my_sticker_packs">My Sticker Packs</string>
     <string name="batch_limit">Select between one and three videos.</string>
-    <string name="video_editor_title">Video Sticker Editor</string>
+    <string name="video_editor_title">Edit Video</string>
     <string name="video_crop_help">Drag inside the frame to move it. Drag a corner to crop. The final sticker remains square.</string>
     <string name="ratio_square">Square 1:1</string>
     <string name="ratio_portrait">Portrait 4:5</string>
@@ -193,4 +193,16 @@
     <string name="max_duration_hint">Maximum 10 seconds</string>
     <string name="save_changes_next">Save changes and continue</string>
     <string name="no_audio_track">This video has no audio track. You can add recorded or imported audio in the project editor.</string>
-</resources>
+
+    <string name="video_done">Done</string>
+    <string name="video_tool_crop">Crop</string>
+    <string name="video_tool_trim">Trim</string>
+    <string name="video_tool_reset">Reset</string>
+    <string name="video_crop_mode">Crop mode · Drag the frame or its corners</string>
+    <string name="video_trim_mode">Trim mode · Drag either handle or move the selected window</string>
+    <string name="video_clip_range">Selected clip: %1$s – %2$s</string>
+    <string name="video_selected_length">Selected duration: %1$s · Maximum 10 seconds</string>
+    <string name="video_source_length">Full video: %1$s</string>
+    <string name="video_select_area">Select Sticker Area</string>
+    <string name="video_sound_included">Video soundtrack stays linked and synchronized</string>
+ </resources>

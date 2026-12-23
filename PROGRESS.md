@@ -34,3 +34,16 @@ External compatibility evidence matters: the official WhatsApp Android README re
 This revision adds debug-only, privacy-safe ContentProvider tracing for the calling package, requested projection, query row/column results, asset URI, MIME type, byte length and provider errors. It also adds an Android instrumentation round-trip test that creates a real MediaCodec Opus sound, verifies the sound filename column, opens and compares the provider asset bytes, replaces the sound and checks that image_data_version changes. The test is compiled by CI but must be run on an emulator/physical Android device to produce runtime evidence.
 
 Still pending: the user's exact target app package (regular WhatsApp vs WhatsApp Business), exact installed version, whether that client queries sticker_sound_file_name, and a real-device playback retest. Until those are known, do not claim a sound-playback fix. If debug logs show the consumer WhatsApp app never requests the sound column, the remaining cause is client/server rollout rather than this app's file-serving implementation. If it requests the column but asset opening fails, use the new provider logs to isolate the exact failure.
+
+
+## Video Editor screen-4 visual refinement — 23 December 2026
+
+User feedback from the physical-device screenshots identified that the first crop/trim page did not visually match panel 4 of the approved design collage. The current source refinement:
+- Adds editor-only deep-purple chrome with a dedicated Edit Video / Done bar; ordinary SoundSticker Pro branding and pale-lavender chrome return on all other screens.
+- Changes crop grips to white square handles and adds compact Crop / Trim / Rotate / Reset tool tiles.
+- Replaces the separate clip-start, clip-length and playhead sliders with a filmstrip timeline mapped across the complete source duration. The two handles trim the segment; dragging inside the selected window moves it as a whole; dragging outside scrubs the playhead.
+- Displays the selected start/end range, selected duration, full source duration and 10-second maximum. Places the 1:1, 4:5 and 9:16 choices below the timeline.
+- Keeps Done connected to the existing ProjectRepository and preserves the video batch-queue flow and linked soundtrack layer association.
+- Adds English, Urdu and Hindi resources and JVM tests for timeline coordinate mapping and moving a trim window through a long source video.
+
+This source change is being committed directly to main. CI and exact remote-main verification must be checked against the resulting commit before claiming success. No APK/AAB has been built. Physical-device visual retest, long-video trim retest, audio synchronization and WhatsApp / WhatsApp Business checks remain pending.

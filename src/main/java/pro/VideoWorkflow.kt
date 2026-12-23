@@ -46,11 +46,19 @@ private class VideoCropView(
         style = Paint.Style.STROKE
         strokeWidth = 2.5f
     }
-    private val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xffffbe2e.toInt() }
+    private val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
 
     fun setRatio(ratio: Float) {
-        crop = VideoEditRules.cropForAspect(bitmap.width, bitmap.height, ratio)
+        val sourceRatio = if (rotationDegrees % 180f == 90f) 1f / ratio else ratio
+        crop = VideoEditRules.cropForAspect(bitmap.width, bitmap.height, sourceRatio)
         invalidate()
+    }
+
+    fun displayedAspectRatio(): Float {
+        val widthInSource = (crop.right - crop.left) * bitmap.width
+        val heightInSource = (crop.bottom - crop.top) * bitmap.height
+        val ratio = widthInSource / heightInSource
+        return if (rotationDegrees % 180f == 90f) 1f / ratio else ratio
     }
 
     fun rotate() {
@@ -115,7 +123,9 @@ private class VideoCropView(
         }
         val radius = maxOf(8f, bitmap.width * 0.012f)
         for (x in listOf(selected.left, selected.right)) {
-            for (y in listOf(selected.top, selected.bottom)) canvas.drawCircle(x, y, radius, handle)
+            for (y in listOf(selected.top, selected.bottom)) {
+                canvas.drawRect(x - radius, y - radius, x + radius, y + radius, handle)
+            }
         }
         canvas.restore()
     }
@@ -175,137 +185,199 @@ private class VideoCropView(
     }
 }
 
+private class VideoTimelineView(
+    context: android.content.Context,
+    private val durationMs: Int,
+    initialStart: Int,
+    initialLength: Int,
+    private val changed: (Int, Int, Int, Boolean) -> Unit
+) : View(context) {
+    private var thumbnails: List<Bitmap> = emptyList()
+    private var startMs = initialStart.coerceIn(0, durationMs - 100)
+    private var clipLength = initialLength.coerceIn(100, minOf(StickerRules.MAX_CLIP_MS, durationMs - startMs))
+    private var playheadMs = startMs
+    private var gesture = 0
+    private var downStart = startMs
+    private var downLength = clipLength
+    private var downTime = 0
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val shadePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xb8000000.toInt() }
+    private val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xff2b1b43.toInt() }
+    private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x336500d8 }
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xffffbe2e.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = dp(2f)
+    }
+    private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xffffbe2e.toInt() }
+    private val playheadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        strokeWidth = dp(2f)
+    }
+
+    fun setThumbnails(next: List<Bitmap>) {
+        thumbnails.forEach { if (!it.isRecycled) it.recycle() }
+        thumbnails = next
+        invalidate()
+    }
+
+    fun updateRange(start: Int, length: Int, playhead: Int = start) {
+        startMs = VideoEditRules.trimStart(durationMs, length, start)
+        clipLength = VideoEditRules.trimLength(durationMs, startMs, length)
+        playheadMs = playhead.coerceIn(0, durationMs - 1)
+        invalidate()
+    }
+
+    private fun dp(value: Float) = value * resources.displayMetrics.density
+    private fun xAt(time: Int) = width.toFloat() * time.coerceIn(0, durationMs) / durationMs
+    private fun timeAt(x: Float) = VideoEditRules.timelineTimeAt(x, width.toFloat(), durationMs)
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        canvas.drawRoundRect(RectF(0f, 0f, w, h), dp(10f), dp(10f), panelPaint)
+
+        if (thumbnails.isNotEmpty()) {
+            val cellWidth = w / thumbnails.size
+            thumbnails.forEachIndexed { index, bitmap ->
+                val cell = RectF(index * cellWidth, dp(5f), (index + 1) * cellWidth + 1f, h - dp(5f))
+                canvas.drawBitmap(bitmap, null, cell, bitmapPaint)
+            }
+        } else {
+            canvas.drawRoundRect(RectF(dp(4f), dp(8f), w - dp(4f), h - dp(8f)),
+                dp(6f), dp(6f), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xff49345f.toInt() })
+        }
+
+        val left = xAt(startMs)
+        val right = xAt(startMs + clipLength)
+        if (left > 0f) canvas.drawRect(0f, 0f, left, h, shadePaint)
+        if (right < w) canvas.drawRect(right, 0f, w, h, shadePaint)
+        canvas.drawRoundRect(RectF(left, 1f, right, h - 1f), dp(7f), dp(7f), selectionPaint)
+        canvas.drawRoundRect(RectF(left, 1f, right, h - 1f), dp(7f), dp(7f), borderPaint)
+
+        val gripWidth = dp(9f)
+        val gripHeight = dp(42f)
+        val centerY = h / 2f
+        canvas.drawRoundRect(RectF(left - gripWidth / 2f, centerY - gripHeight / 2f,
+            left + gripWidth / 2f, centerY + gripHeight / 2f), dp(4f), dp(4f), handlePaint)
+        canvas.drawRoundRect(RectF(right - gripWidth / 2f, centerY - gripHeight / 2f,
+            right + gripWidth / 2f, centerY + gripHeight / 2f), dp(4f), dp(4f), handlePaint)
+
+        val playX = xAt(playheadMs)
+        canvas.drawLine(playX, dp(2f), playX, h - dp(2f), playheadPaint)
+        canvas.drawCircle(playX, dp(5f), dp(4f), playheadPaint)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val left = xAt(startMs)
+                val right = xAt(startMs + clipLength)
+                val hit = dp(22f)
+                gesture = when {
+                    abs(event.x - left) <= hit -> 1
+                    abs(event.x - right) <= hit -> 2
+                    event.x in left..right -> 3
+                    else -> 4
+                }
+                downStart = startMs
+                downLength = clipLength
+                downTime = timeAt(event.x)
+                if (gesture == 4) playheadMs = downTime.coerceIn(0, durationMs - 1)
+                parent?.requestDisallowInterceptTouchEvent(true)
+                invalidate()
+                changed(startMs, clipLength, playheadMs, false)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val time = timeAt(event.x)
+                when (gesture) {
+                    1 -> {
+                        val fixedEnd = downStart + downLength
+                        val earliest = (fixedEnd - StickerRules.MAX_CLIP_MS).coerceAtLeast(0)
+                        startMs = time.coerceIn(earliest, fixedEnd - 100)
+                        clipLength = fixedEnd - startMs
+                        playheadMs = startMs
+                    }
+                    2 -> {
+                        clipLength = VideoEditRules.trimLength(
+                            durationMs, startMs, (time - startMs).coerceAtLeast(100)
+                        )
+                        playheadMs = startMs
+                    }
+                    3 -> {
+                        startMs = VideoEditRules.moveTrimWindow(durationMs, downStart, downLength, time - downTime)
+                        playheadMs = startMs
+                    }
+                    4 -> playheadMs = time.coerceIn(0, durationMs - 1)
+                }
+                invalidate()
+                changed(startMs, clipLength, playheadMs, false)
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                parent?.requestDisallowInterceptTouchEvent(false)
+                changed(startMs, clipLength, playheadMs, true)
+                gesture = 0
+                performClick()
+                return true
+            }
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
+    override fun onDetachedFromWindow() {
+        thumbnails.forEach { if (!it.isRecycled) it.recycle() }
+        thumbnails = emptyList()
+        super.onDetachedFromWindow()
+    }
+}
+
+private fun timelineClock(milliseconds: Int): String {
+    val seconds = milliseconds.coerceAtLeast(0) / 1000
+    return String.format(java.util.Locale.getDefault(), "%02d:%02d", seconds / 60, seconds % 60)
+}
+
 fun Studio.videoEditor(id: String) {
     work({
         val project = checkNotNull(repo.load(id))
         val layer = checkNotNull(project.layers.firstOrNull { it.kind == LayerKind.VIDEO_FRAME && it.motion })
         val duration = Video(File(layer.source)).use { it.duration }
-        val frame = Video(File(layer.source)).use { it.frame(layer.start.coerceIn(0, duration - 1)) }
-        VideoEditLoad(project, layer, duration, frame)
+        val safeStart = layer.start.coerceIn(0, duration - 100)
+        val safeLength = VideoEditRules.trimLength(
+            duration, safeStart, layer.length.takeIf { it > 0 } ?: 3000
+        )
+        val frame = Video(File(layer.source)).use { it.frame(safeStart) }
+        VideoEditLoad(project, layer.copy(start = safeStart, length = safeLength), duration, frame)
     }) { draft ->
         clear("video-editor")
         projectId = id
         selected = draft.layer.id
-        label(s(S.video_editor_title), 22f)
-        label(draft.project.name, 15f)
+        body.setPadding(0, 0, 0, dp(14))
+
+        var start = draft.layer.start
+        var length = draft.layer.length
+        var playhead = start
+        var timeline: VideoTimelineView? = null
+        var modeText: TextView? = null
+
         val cropView = VideoCropView(
             this,
             draft.frame,
             CropBounds(draft.layer.cropLeft, draft.layer.cropTop, draft.layer.cropRight, draft.layer.cropBottom),
             draft.layer.rotation
         )
-        body.addView(cropView, LinearLayout.LayoutParams(-1, dp(250)).apply { topMargin = dp(8) })
-        label(s(S.video_crop_help), 13f)
 
-        val ratioRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun ratio(text: String, aspect: Float) {
-            val option = TextView(this).apply {
-                this.text = text
-                gravity = Gravity.CENTER
-                textSize = 14f
-                setTextColor(Color.WHITE)
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(0xff6500d8.toInt())
-                    cornerRadius = dp(12).toFloat()
-                }
-                setPadding(dp(10), dp(10), dp(10), dp(10))
-                setOnClickListener { cropView.setRatio(aspect) }
-            }
-            ratioRow.addView(option, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                marginStart = dp(3)
-                marginEnd = dp(3)
-            })
-        }
-        ratio(s(S.ratio_square), 1f)
-        ratio(s(S.ratio_portrait), 4f / 5f)
-        ratio(s(S.ratio_story), 9f / 16f)
-        body.addView(ratioRow)
-
-        val rotate = TextView(this).apply {
-            text = s(S.rotate_video)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(12))
-            setOnClickListener { cropView.rotate() }
-        }
-        body.addView(rotate)
-
-        var start = draft.layer.start.coerceIn(0, draft.duration - 100)
-        var length = VideoEditRules.trimLength(
-            draft.duration, start, draft.layer.length.takeIf { it > 0 } ?: 3000
-        )
-        val startText = label(s(S.trim_start_ms) + ": " + start + " ms", 14f)
-        val startBar = SeekBar(this).apply {
-            max = (draft.duration - length).coerceAtLeast(0)
-            progress = start
-        }
-        body.addView(startBar)
-        val lengthText = label(s(S.trim_length_ms) + ": " + length + " ms · " + s(S.max_duration_hint), 14f)
-        val lengthBar = SeekBar(this).apply {
-            max = (minOf(StickerRules.MAX_CLIP_MS, draft.duration - start) - 100).coerceAtLeast(0)
-            progress = length - 100
-        }
-        body.addView(lengthBar)
-        val playheadText = label(s(S.trim_start_ms) + ": " + start + " ms", 13f)
-        val playhead = SeekBar(this).apply {
-            max = (draft.duration - 1).coerceAtLeast(0)
-            progress = start
-        }
-        body.addView(playhead)
-
-        fun refreshLength() {
-            length = length.coerceIn(100, minOf(StickerRules.MAX_CLIP_MS, draft.duration - start))
-            lengthBar.max = (minOf(StickerRules.MAX_CLIP_MS, draft.duration - start) - 100).coerceAtLeast(0)
-            lengthBar.progress = length - 100
-            startBar.max = (draft.duration - length).coerceAtLeast(0)
-            lengthText.text = s(S.trim_length_ms) + ": " + length + " ms · " + s(S.max_duration_hint)
-        }
-        startBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                start = VideoEditRules.trimStart(draft.duration, length, value)
-                startText.text = s(S.trim_start_ms) + ": " + start + " ms"
-                refreshLength()
-                playhead.progress = start
-                playheadText.text = s(S.trim_start_ms) + ": " + start + " ms"
-            }
-            override fun onStartTrackingTouch(bar: SeekBar) = Unit
-            override fun onStopTrackingTouch(bar: SeekBar) { loadVideoFrame(draft.layer.source, start, cropView) }
-        })
-        lengthBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                length = VideoEditRules.trimLength(draft.duration, start, value + 100)
-                lengthText.text = s(S.trim_length_ms) + ": " + length + " ms · " + s(S.max_duration_hint)
-                startBar.max = (draft.duration - length).coerceAtLeast(0)
-            }
-            override fun onStartTrackingTouch(bar: SeekBar) = Unit
-            override fun onStopTrackingTouch(bar: SeekBar) = Unit
-        })
-        playhead.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                if (fromUser) playheadText.text = s(S.trim_start_ms) + ": " + value + " ms"
-            }
-            override fun onStartTrackingTouch(bar: SeekBar) = Unit
-            override fun onStopTrackingTouch(bar: SeekBar) {
-                loadVideoFrame(draft.layer.source, bar.progress, cropView)
-            }
-        })
-
-        button(S.reset_video_edit) {
-            cropView.reset()
-            start = 0
-            length = minOf(3000, draft.duration, StickerRules.MAX_CLIP_MS).coerceAtLeast(100)
-            startBar.progress = start
-            refreshLength()
-            playhead.progress = 0
-            loadVideoFrame(draft.layer.source, 0, cropView)
-        }
-        if (draft.project.layers.none { it.kind == LayerKind.AUDIO && it.linked == draft.layer.id }) {
-            label(s(S.no_audio_track), 14f)
-        }
-        button(S.preview) {
+        fun commitChanges() {
             val crop = cropView.crop
-            val changed = draft.layer.copy(
+            val changedLayer = draft.layer.copy(
                 start = start,
                 length = length,
                 rotation = cropView.rotationDegrees,
@@ -314,38 +386,258 @@ fun Studio.videoEditor(id: String) {
                 cropRight = crop.right,
                 cropBottom = crop.bottom
             )
-            export(draft.project.copy(layers = Layers.replace(draft.project.layers, changed)), Export.PREVIEW)
-        }
-        button(S.save_changes_next) {
-            val crop = cropView.crop
-            val changed = draft.layer.copy(
-                start = start,
-                length = length,
-                rotation = cropView.rotationDegrees,
-                cropLeft = crop.left,
-                cropTop = crop.top,
-                cropRight = crop.right,
-                cropBottom = crop.bottom
-            )
-            work({ repo.updateLayers(id, Layers.replace(draft.project.layers, changed)) }) {
+            work({ repo.updateLayers(id, Layers.replace(draft.project.layers, changedLayer)) }) {
                 val index = videoQueue.indexOf(id)
                 val remaining = if (index >= 0) videoQueue.drop(index + 1) else emptyList()
                 videoQueue = remaining
-                if (remaining.isNotEmpty()) {
-                    videoEditor(remaining.first())
-                } else {
+                if (remaining.isNotEmpty()) videoEditor(remaining.first())
+                else {
                     videoQueue = emptyList()
                     openProject(id)
                 }
             }
         }
-        button(S.my_stickers_card) {
-            videoQueue = emptyList()
-            projectGallery()
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), 0, dp(4), 0)
+            setBackgroundColor(0xff190a2d.toInt())
         }
-        button(S.home) {
-            videoQueue = emptyList()
-            home()
+        val back = TextView(this).apply {
+            text = "‹"
+            textSize = 34f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = s(S.back)
+            setOnClickListener {
+                videoQueue = emptyList()
+                openProject(id)
+            }
+        }
+        header.addView(back, LinearLayout.LayoutParams(dp(46), dp(54)))
+        val title = TextView(this).apply {
+            text = s(S.video_editor_title)
+            textSize = 19f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_VERTICAL
+            isAccessibilityHeading = true
+        }
+        header.addView(title, LinearLayout.LayoutParams(0, dp(54), 1f))
+        val done = TextView(this).apply {
+            text = "✓  " + s(S.video_done)
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            background = GradientDrawable().apply {
+                setColor(0xff6500d8.toInt())
+                cornerRadius = dp(14).toFloat()
+            }
+            contentDescription = s(S.video_done)
+            setOnClickListener { safe { commitChanges() } }
+        }
+        header.addView(done, LinearLayout.LayoutParams(-2, dp(42)))
+        body.addView(header, LinearLayout.LayoutParams(-1, dp(56)))
+        body.addView(cropView, LinearLayout.LayoutParams(-1, dp(248)).apply { topMargin = dp(8) })
+
+        fun darkText(value: String, size: Float, color: Int = 0xfff4edff.toInt(), bold: Boolean = false): TextView {
+            return TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                if (bold) setTypeface(null, Typeface.BOLD)
+                setPadding(dp(2), dp(4), dp(2), dp(4))
+                body.addView(this, LinearLayout.LayoutParams(-1, -2))
+            }
+        }
+
+        darkText(s(S.video_crop_help), 12f, 0xffc9b9df.toInt())
+        val toolsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val toolCards = mutableListOf<LinearLayout>()
+        fun selectTool(index: Int) {
+            toolCards.forEachIndexed { position, view ->
+                view.background = GradientDrawable().apply {
+                    setColor(if (position == index) 0xff6500d8.toInt() else 0xff2d1b47.toInt())
+                    cornerRadius = dp(11).toFloat()
+                    if (position == index) setStroke(dp(1), 0xffffbe2e.toInt())
+                }
+            }
+        }
+        fun addTool(icon: String, labelId: Int, action: () -> Unit) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                contentDescription = s(labelId)
+                setPadding(dp(2), dp(5), dp(2), dp(5))
+                background = GradientDrawable().apply {
+                    setColor(0xff2d1b47.toInt())
+                    cornerRadius = dp(11).toFloat()
+                }
+                addView(TextView(this@videoEditor).apply {
+                    text = icon
+                    textSize = 22f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                }, LinearLayout.LayoutParams(-1, dp(27)))
+                addView(TextView(this@videoEditor).apply {
+                    text = s(labelId)
+                    textSize = 11f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                }, LinearLayout.LayoutParams(-1, dp(20)))
+                setOnClickListener { action() }
+            }
+            toolCards += card
+            toolsRow.addView(card, LinearLayout.LayoutParams(0, dp(62), 1f).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            })
+        }
+        val rangeText = darkText("", 13f, Color.WHITE, true)
+        val lengthText = darkText("", 12f, 0xffffd77a.toInt())
+        fun updateTimelineLabels() {
+            rangeText.text = getString(S.video_clip_range, timelineClock(start), timelineClock(start + length))
+            lengthText.text = getString(
+                S.video_selected_length,
+                String.format(java.util.Locale.getDefault(), "%.1f s", length / 1000f)
+            )
+        }
+
+        addTool("▣", S.video_tool_crop) {
+            cropView.isEnabled = true
+            selectTool(0)
+            modeText?.text = s(S.video_crop_mode)
+        }
+        addTool("✂", S.video_tool_trim) {
+            selectTool(1)
+            modeText?.text = s(S.video_trim_mode)
+            timeline?.let { selected ->
+                scrollContainer.post { scrollContainer.smoothScrollTo(0, selected.top) }
+            }
+        }
+        addTool("↻", S.rotate_video) {
+            cropView.rotate()
+            selectTool(2)
+            modeText?.text = s(S.video_crop_mode)
+        }
+        addTool("⟲", S.video_tool_reset) {
+            cropView.reset()
+            start = 0
+            length = minOf(3000, draft.duration, StickerRules.MAX_CLIP_MS).coerceAtLeast(100)
+            playhead = 0
+            timeline?.updateRange(start, length, playhead)
+            updateTimelineLabels()
+            loadVideoFrame(draft.layer.source, 0, cropView)
+            selectTool(3)
+            modeText?.text = s(S.video_crop_mode)
+        }
+        body.addView(toolsRow, LinearLayout.LayoutParams(-1, dp(68)).apply { topMargin = dp(6) })
+        selectTool(0)
+        modeText = darkText(s(S.video_crop_mode), 12f, 0xffc9b9df.toInt())
+
+        rangeText.text = ""
+        lengthText.text = ""
+        darkText(getString(S.video_source_length, timelineClock(draft.duration)), 11f, 0xffc9b9df.toInt())
+        val timelineView = VideoTimelineView(this, draft.duration, start, length) { nextStart, nextLength, nextPlayhead, settled ->
+            start = nextStart
+            length = nextLength
+            playhead = nextPlayhead
+            updateTimelineLabels()
+            if (settled) loadVideoFrame(draft.layer.source, playhead, cropView)
+        }
+        timeline = timelineView
+        body.addView(timelineView, LinearLayout.LayoutParams(-1, dp(84)).apply { topMargin = dp(2) })
+        updateTimelineLabels()
+
+        darkText(s(S.video_select_area), 13f, Color.WHITE, true)
+        val ratioRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val ratioValues = listOf(1f, 4f / 5f, 9f / 16f)
+        val ratioLabels = listOf(s(S.ratio_square), s(S.ratio_portrait), s(S.ratio_story))
+        val ratioButtons = mutableListOf<TextView>()
+        fun selectRatio(index: Int) {
+            ratioButtons.forEachIndexed { position, view ->
+                view.background = GradientDrawable().apply {
+                    setColor(if (position == index) 0xff6500d8.toInt() else 0xff2d1b47.toInt())
+                    cornerRadius = dp(10).toFloat()
+                }
+                view.isSelected = position == index
+            }
+        }
+        ratioLabels.forEachIndexed { index, text ->
+            val option = TextView(this).apply {
+                this.text = text
+                gravity = Gravity.CENTER
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                setPadding(dp(7), dp(10), dp(7), dp(10))
+                contentDescription = text
+                setOnClickListener {
+                    cropView.setRatio(ratioValues[index])
+                    selectRatio(index)
+                    selectTool(0)
+                    modeText?.text = s(S.video_crop_mode)
+                }
+            }
+            ratioButtons += option
+            ratioRow.addView(option, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            })
+        }
+        body.addView(ratioRow, LinearLayout.LayoutParams(-1, dp(48)))
+        val nearestRatio = ratioValues.indices.minByOrNull {
+            kotlin.math.abs(cropView.displayedAspectRatio() - ratioValues[it])
+        } ?: 0
+        selectRatio(nearestRatio)
+
+        if (draft.project.layers.none { it.kind == LayerKind.AUDIO && it.linked == draft.layer.id }) {
+            darkText(s(S.no_audio_track), 11f, 0xffc9b9df.toInt())
+        } else {
+            darkText(s(S.video_sound_included), 11f, 0xffb8f5ce.toInt())
+        }
+
+        loadTimelineFrames(draft.layer.source, draft.duration, timelineView)
+    }
+}
+
+private fun Studio.loadTimelineFrames(source: String, duration: Int, view: VideoTimelineView) {
+    Studio.worker.execute {
+        val frames = mutableListOf<Bitmap>()
+        runCatching {
+            Video(File(source)).use { video ->
+                val count = 8
+                for (index in 0 until count) {
+                    val at = ((duration - 1).toLong() * index / (count - 1)).toInt()
+                    val full = video.frame(at)
+                    val thumb = try {
+                        Bitmap.createScaledBitmap(full, 144, 88, true)
+                    } finally {
+                        if (!full.isRecycled) full.recycle()
+                    }
+                    frames += thumb
+                }
+            }
+        }.onFailure {
+            frames.forEach { if (!it.isRecycled) it.recycle() }
+            frames.clear()
+        }
+        runOnUiThread {
+            if (isDestroyed || isFinishing || view.parent == null) {
+                frames.forEach { if (!it.isRecycled) it.recycle() }
+            } else if (frames.isNotEmpty()) {
+                view.setThumbnails(frames)
+            }
         }
     }
 }
