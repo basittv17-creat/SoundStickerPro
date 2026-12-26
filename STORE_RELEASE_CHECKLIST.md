@@ -32,7 +32,7 @@ This checklist is a release gate, not a claim that the app is already approved.
 
 ## Google Play listing
 - [ ] Store listing title, short description and full description.
-- [ ] 512 × 512 store icon generated from the vector source.
+- [x] Owner-supplied PNG artwork integrated into launcher icon and resized to 512 × 512 for the store listing. Confirm permission to use third-party marks before publication.
 - [ ] Feature graphic and phone screenshots.
 - [x] [Public privacy policy](https://github.com/basittv17-creat/SoundStickerPro/blob/main/PRIVACY_POLICY.md) returned HTTP 200 without account access during source review. Recheck accessibility and the developer contact before submission.
 - [ ] Accurate Data safety form and permissions declarations.
@@ -59,7 +59,7 @@ This checklist is a release gate, not a claim that the app is already approved.
 
 ## Policy sources reviewed on 22 December 2026
 
-- [Target API](https://developer.android.com/google/play/requirements/target-sdk) specifies API 36 for new phone apps and updates from 31 August 2026. This project targets 36. Recheck on submission day.
+- [Target API](https://developer.android.com/google/play/requirements/target-sdk) specifies API 36 for new phone apps and updates from 31 August 2026. This project now targets 37. Recheck on submission day.
 - Read the [bundle requirement](https://developer.android.com/guide/app-bundle), [signing guidance](https://developer.android.com/studio/publish/app-signing), [permission guidance](https://developer.android.com/training/permissions/usage-notes) and [Data safety instructions](https://developer.android.com/privacy-and-security/declare-data-use). Verify Play App Signing enrollment, upload key custody, manifest permissions, Play SDK behavior and the final data disclosures in Console.
 - Review [listing and content rating](https://google.play/business/guides/releasewithconfidence/) and [closed testing](https://google.play/business/closed-testing/). Play Help returned HTTP 429 during this review. Confirm account-specific tester thresholds, privacy eligibility, policy changes and the rating questionnaire directly in Console before release. No Console verification or submission occurred.
 
@@ -67,7 +67,7 @@ This checklist is a release gate, not a claim that the app is already approved.
 
 Record the device model, API, app revision and exact third-party versions with each result. Use an authorized test installation after the source gate. Do not package as part of source verification.
 
-1. On API 29 and 36, run the AndroidJUnitRunner suite. On a fresh install choose Skip and relaunch. Repeat after clearing test data with Learn, Back and Finish. Reopen How to use from the menu. Select Urdu, Hindi and English. Rotate with large fonts and use TalkBack to check reading order, focus and all control labels.
+1. On API 29, 36 and 37, run the AndroidJUnitRunner suite. On a fresh install choose Skip and relaunch. Repeat after clearing test data with Learn, Back and Finish. Reopen How to use from the menu. Select Urdu, Hindi and English. Rotate with large fonts and use TalkBack to check reading order, focus and all control labels.
 2. Import a camera JPEG with EXIF rotation and a transparent, partial-frame WebP with disposal, blending and unequal frame times. Add styled Urdu text and emoji, crop, rotate and drag. Lock, duplicate, reorder, hide, undo a background change, kill the process and reopen. Verify the thumbnail, transforms, history, redo and transparency. Compare the preview with the saved file using webpmux -info and an independent decoder. Verify the still and animated byte limits.
 3. Trim a video with a visible clap to a nonzero start. Compare a still and animated export. Check the clap against the sound in preview. Record a voice, replace it, adjust offset and volume, try every effect, mute and undo. Verify Ogg packets with ffprobe -show_streams -show_packets and decode the full file. Check duration, continuous granules, size and the final sample. Deny microphone permission and test a device lacking a required codec.
 4. Import a batch with a broken last image. Cancel a video conversion and simulate insufficient storage. Reopen and check that no partial pack was published. Confirm failed replacement preserves image, sound and metadata. Try mixed, undersized and full packs. Save and share a sticker, then verify Pictures and the receiving app.
@@ -77,7 +77,7 @@ Record the device model, API, app revision and exact third-party versions with e
 
 ---
 
-## Current Google Play submission gate — checked 23 December 2026
+## Current Google Play submission gate — checked 26 December 2026
 
 This section separates checks that can be enforced in source/CI from declarations and release history that only the owner can complete in Play Console. A green GitHub workflow does not mean Google Play has approved the app.
 
@@ -94,14 +94,14 @@ This section separates checks that can be enforced in source/CI from declaration
 - [x] CI source verifier checks package ID, SDK values, version code range, permission allowlist, manifest components and privacy-policy file.
 - [x] Release workflow validates AAB structure with Bundletool, inspects the final AAB and APK manifest metadata, verifies JAR/AAB signing and APK signing, and uploads signed AAB and signed APK as two distinct ZIP artifacts.
 - [x] The release workflow audits native libraries in the final AAB. If native `.so` libraries are present, it requires 64-bit ABI coverage and checks 16 KB ELF LOAD alignment and AAB page-alignment metadata. If there are no native libraries, this Java/Kotlin-only app does not need an NDK alignment rebuild; any newly introduced native SDK must be re-audited.
-- [ ] Run Android instrumentation and real-device tests, including Android 15/16 edge-to-edge, 16 KB page-size environment if any native dependency is added, media import/export, microphone permission, WhatsApp integration and upgrade behavior.
+- [ ] Run Android instrumentation and real-device tests, including Android 15/16/17 navigation and edge-to-edge, 16 KB page-size environment if any native dependency is added, media import/export, microphone permission, WhatsApp integration and upgrade behavior.
 
 ### Play App Signing and version history — owner confirmation required
 
 - [ ] Enroll/confirm Play App Signing in Play Console.
 - [ ] Treat the private key in GitHub Secrets as the **upload key** used to sign the AAB. With Play App Signing, Google keeps the app-signing key and signs APKs delivered to users.
 - [ ] Compare the upload keystore's SHA-256 certificate fingerprint with Play Console > Test and release / Setup > App integrity > Upload key certificate. A locally valid key/alias is not proof that it is the registered upload key.
-- [ ] Confirm the package ID matches the existing Play Console app and confirm the new `versionCode` is higher than the highest uploaded/accepted version. Current source version is `1`; increase it when Play Console already has a version code of 1 or higher.
+- [ ] Confirm the package ID matches the new Play Console app and confirm the new `versionCode` is higher than the highest uploaded/accepted version. Current source version is `1`; increase it when Play Console already has a version code of 1 or higher.
 - [ ] If Play Console shows a different upload certificate, stop and use Play Console's official upload-key reset process; do not replace the Google-held app-signing key or create a random new identity.
 
 ### Play Console declarations and listing — cannot be completed by repository code
@@ -135,4 +135,14 @@ A successful workflow proves that the source checks pass, the produced AAB is st
 - [ ] If Google auto-registered this package, confirm its status is registered and the expected public key is attached.
 - [ ] If manual registration is required, follow the exact Play/Android Developer Console flow. New packages may require the public certificate; existing package names may require a key eligibility check and a Console-generated `adi-registration.properties` proof file inside a signed APK. Never create this snippet yourself; only use the exact value supplied by the Console.
 - [ ] The signed-release workflow will print the upload certificate SHA-256 after the correct alias is selected. Compare it with the certificate/key specified by the package-registration screen as well as the Play App integrity upload-key certificate. These may be distinct verification surfaces; follow the Console's exact instruction.
-- [ ] Review the privacy-policy page before submission and ensure the policy identifies the app/developer and gives users a working privacy-contact channel. The current policy directs users to the listing's contact details; confirm that the final public listing contact is present, verified and operational.
+- [ ] Review the privacy-policy page before submission and ensure the policy identifies the app/developer and gives users a working privacy-contact channel. The current policy identifies Sound Sticker Pro (com.stickerpro), directs users to the Play listing's contact email and offers a public issue tracker for non-sensitive inquiries. Confirm a working public support email in the listing and preferably add the approved email directly to the privacy policy.
+
+### 26 December 2026: privacy and policy review
+
+- [x] Updated the in-app privacy summaries in English, Urdu and Hindi and both public policy copies for Sound Sticker Pro, package com.stickerpro. The policy distinguishes local media from Google Play update-related device and app metadata, includes retention/deletion and security information, and explains user-directed sharing and third-party access.
+- [x] Source requests Internet and optional user-initiated microphone permission only. Media uses Android's system picker with no broad storage/photo/video permissions. See [minimum-scope permissions](https://support.google.com/googleplay/android-developer/answer/16935362) and [User Data](https://support.google.com/googleplay/android-developer/answer/10144311).
+- [ ] Data safety: do not blindly choose “no data collected.” [Google's update SDK documentation](https://developer.android.com/guide/playcore/in-app-updates#data-safety) identifies device metadata, app version and installed module/asset-pack information, encrypted and retained for a fixed period, without third-party transfer. Classify actual SDK data in the Console with [Data safety guidance](https://support.google.com/googleplay/android-developer/answer/10787469); local-only edits are distinguished from off-device processing and expected user-directed sharing. The developer must verify the final questionnaire, disclosure and SDK behavior.
+- [ ] Review third-party branding before submitting the icon or screenshots. The supplied logo contains a WhatsApp mark; obtain the relevant permission or use an independently branded version that does not imply official affiliation, as required by [metadata](https://support.google.com/googleplay/android-developer/answer/9898842) and [impersonation](https://support.google.com/googleplay/android-developer/answer/9888374) policies. Do not present the app as official WhatsApp software. Preserve the owner's requested artwork unless the owner authorizes a replacement.
+- [ ] Recheck the public HTTPS privacy policy link from a signed-out browser and enter the working link and support email in App content and the listing. [App content requirements](https://support.google.com/googleplay/android-developer/answer/9859455) apply even to closed testing.
+- [ ] [16 KB page-size compatibility](https://developer.android.com/guide/practices/page-sizes) is required for relevant Play submissions. Previous signed run found no native libraries; continue to verify on each new AAB, and test on a 16 KB device where possible.
+- [ ] Complete the owner-controlled Data safety, ads, audience, rating, identity and closed-testing requirements; review Play Console's current policy-status notices and pre-launch report. No automatic claim of approval is made.

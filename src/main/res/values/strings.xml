@@ -4,7 +4,7 @@
     <string name="language" formatted="false">Language</string>
     <string name="system" formatted="false">System default</string>
     <string name="privacy" formatted="false">Privacy policy</string>
-    <string name="privacy_summary" formatted="false">Your files and voice stay on this device. Google Play checks for updates. WhatsApp can read eligible packs through the sticker provider. Saving or sharing creates a copy in Pictures. Delete projects and packs here or clear app data. Shared copies remain with their recipients.</string>
+    <string name="privacy_summary" formatted="false">Your media and recordings are processed on this device, not uploaded to a developer server. Google Play uses device and app version information for updates. WhatsApp can read eligible sticker packs through the protected provider. Saving or sharing creates a gallery copy. Delete projects and packs here or clear app data. Shared copies remain with their recipients.</string>
     <string name="full_policy" formatted="false">Read full policy</string>
     <string name="updates" formatted="false">Check for updates</string>
     <string name="unavailable" formatted="false">Google Play is unavailable on this installation.</string>

@@ -4,7 +4,7 @@
     <string name="language" formatted="false">भाषा</string>
     <string name="system" formatted="false">सिस्टम की भाषा</string>
     <string name="privacy" formatted="false">गोपनीयता नीति</string>
-    <string name="privacy_summary" formatted="false">आपकी फ़ाइलें और आवाज़ इसी डिवाइस पर रहती हैं। Google Play अपडेट जाँचता है। WhatsApp स्टिकर प्रदाता से योग्य पैक पढ़ सकता है। सेव या शेयर करने पर तस्वीरों में एक कॉपी बनती है। यहाँ प्रोजेक्ट और पैक हटाएँ या ऐप डेटा साफ़ करें। भेजी गई कॉपी पाने वाले के पास रहेगी।</string>
+    <string name="privacy_summary" formatted="false">आपकी मीडिया फ़ाइलें और रिकॉर्डिंग इसी डिवाइस पर संसाधित होती हैं, डेवलपर के सर्वर पर नहीं भेजी जातीं। Google Play अपडेट के लिए डिवाइस और ऐप वर्शन की जानकारी उपयोग करता है। WhatsApp सुरक्षित स्टिकर प्रदाता से योग्य पैक पढ़ सकता है। सेव या शेयर करने पर गैलरी में कॉपी बनती है। यहाँ प्रोजेक्ट और पैक हटाएँ या ऐप डेटा साफ़ करें। भेजी गई कॉपी पाने वाले के पास रहेगी।</string>
     <string name="full_policy" formatted="false">पूरी नीति पढ़ें</string>
     <string name="updates" formatted="false">अपडेट जाँचें</string>
     <string name="unavailable" formatted="false">इस इंस्टॉलेशन पर Google Play उपलब्ध नहीं है।</string>

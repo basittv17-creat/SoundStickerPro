@@ -4,7 +4,7 @@
     <string name="language" formatted="false">زبان</string>
     <string name="system" formatted="false">سسٹم کی زبان</string>
     <string name="privacy" formatted="false">رازداری کی پالیسی</string>
-    <string name="privacy_summary" formatted="false">آپ کی فائلیں اور آواز اسی آلے پر رہتی ہیں۔ گوگل پلے اپ ڈیٹ دیکھتا ہے۔ واٹس ایپ اسٹیکر فراہم کنندہ سے موزوں پیک پڑھ سکتا ہے۔ محفوظ یا شیئر کرنے سے تصاویر میں نقل بنتی ہے۔ یہاں پیک اور پروجیکٹ حذف کریں یا ایپ کا ڈیٹا صاف کریں۔ بھیجی ہوئی نقول وصول کنندگان کے پاس رہیں گی۔</string>
+    <string name="privacy_summary" formatted="false">آپ کی میڈیا فائلیں اور ریکارڈنگ اسی آلے پر استعمال ہوتی ہیں، ڈویلپر کے سرور پر نہیں بھیجی جاتیں۔ گوگل پلے اپ ڈیٹ کے لیے آلے اور ایپ کے ورژن کی معلومات استعمال کرتا ہے۔ واٹس ایپ محفوظ اسٹیکر فراہم کنندہ سے موزوں پیک پڑھ سکتا ہے۔ محفوظ یا شیئر کرنے سے گیلری میں نقل بنتی ہے۔ یہاں پیک اور پروجیکٹ حذف کریں یا ایپ کا ڈیٹا صاف کریں۔ بھیجی ہوئی نقول وصول کنندگان کے پاس رہیں گی۔</string>
     <string name="full_policy" formatted="false">مکمل پالیسی پڑھیں</string>
     <string name="updates" formatted="false">اپ ڈیٹ چیک کریں</string>
     <string name="unavailable" formatted="false">اس انسٹالیشن پر گوگل پلے دستیاب نہیں ہے۔</string>

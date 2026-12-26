@@ -99,6 +99,15 @@ def verify_source() -> dict[str, object]:
     privacy = Path("PRIVACY_POLICY.md")
     require(privacy.is_file() and privacy.stat().st_size > 100, "App-specific privacy policy file is missing or unexpectedly small.")
 
+    policy = privacy.read_text(encoding="utf-8")
+    require(app_id in policy and "Sound Sticker Pro" in policy,
+            "Privacy policy must identify the current app name and package.")
+    public_policy = Path("docs/index.md")
+    require(public_policy.is_file(), "Public privacy policy source missing.")
+    public_text = public_policy.read_text(encoding="utf-8")
+    require(public_text.startswith("---\n") and public_text.split("---\n", 2)[-1].strip() == policy.strip(),
+            "Public privacy policy and repository policy differ.")
+
     print(f"Source metadata OK: {app_id}; minSdk={min_sdk}; compileSdk={compile_sdk}; targetSdk={target_sdk}; versionCode={version_code}; versionName={version_name}.")
     print("Manifest OK: launcher/provider exports, minimum permissions, backup disabled, cleartext disabled.")
     print("Privacy policy source exists. Play Console privacy URL and Data safety answers still require manual confirmation.")
