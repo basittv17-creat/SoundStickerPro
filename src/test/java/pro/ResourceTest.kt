@@ -31,8 +31,19 @@ class ResourceTest {
         val manifest = parser.parse(File("src/main/AndroidManifest.xml"))
         val app = manifest.getElementsByTagName("application").item(0)
         assertEquals("true",app.attributes.getNamedItem("android:supportsRtl").nodeValue)
-        for ((folder,tag) in listOf("mipmap-anydpi" to "vector","mipmap-anydpi-v26" to "adaptive-icon")) {
+        for ((folder,tag) in listOf("mipmap-anydpi" to "bitmap","mipmap-anydpi-v26" to "adaptive-icon")) {
             assertEquals(tag,parser.parse(File("src/main/res/$folder/logo.xml")).documentElement.tagName)
         }
+        val legacy = parser.parse(File("src/main/res/mipmap-anydpi/logo.xml")).documentElement
+        assertEquals("@drawable/sound_sticker_pro_logo", legacy.getAttribute("android:src"))
+        val adaptive = parser.parse(File("src/main/res/mipmap-anydpi-v26/logo.xml"))
+        val foreground = adaptive.getElementsByTagName("foreground").item(0)
+        assertEquals("@drawable/sound_sticker_pro_foreground", foreground.attributes.getNamedItem("android:drawable").nodeValue)
+        val inset = parser.parse(File("src/main/res/drawable/sound_sticker_pro_foreground.xml")).documentElement
+        assertEquals("@drawable/sound_sticker_pro_logo", inset.getAttribute("android:drawable"))
+        val artwork = javax.imageio.ImageIO.read(File("src/main/res/drawable-nodpi/sound_sticker_pro_logo.png"))
+        assertNotNull(artwork)
+        assertEquals(432, artwork.width)
+        assertEquals(432, artwork.height)
     }
 }
