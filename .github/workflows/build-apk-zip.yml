@@ -82,7 +82,7 @@ jobs:
 
       - name: Install Android platform and build tools
         run: |
-          sdkmanager --channel=0 "platforms;android-37" "build-tools;36.0.0" || {
+          sdkmanager --channel=0 "platforms;android-37.0" "build-tools;36.0.0" || {
             sdkmanager --list --channel=0 | grep -E "platforms;android-" || true
             exit 1
           }

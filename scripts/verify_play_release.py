@@ -41,7 +41,7 @@ def verify_source() -> dict[str, object]:
     root = ET.parse(manifest_path).getroot()
 
     app_id = gradle_value(gradle, "applicationId", r"^\s*applicationId\s+['\"]([^'\"]+)['\"]")
-    compile_sdk = int(gradle_value(gradle, "compileSdk", r"^\s*compileSdk\s+(\d+)"))
+    compile_sdk = int(gradle_value(gradle, "compileSdk", r"^\s*compileSdk\s+(?:\{\s*version\s*=\s*release\()?\s*(\d+)"))
     target_sdk = int(gradle_value(gradle, "targetSdk", r"^\s*targetSdk\s+(\d+)"))
     min_sdk = int(gradle_value(gradle, "minSdk", r"^\s*minSdk\s+(\d+)"))
     version_code = int(gradle_value(gradle, "versionCode", r"^\s*versionCode\s+(\d+)"))
