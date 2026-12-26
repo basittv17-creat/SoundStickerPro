@@ -440,5 +440,10 @@ class Studio : Activity() {
             }
         }
     }
-    override fun onBackPressed() = back()
+    // Android 13+ uses the registered native OnBackInvokedCallback. This override
+    // is retained for Android 10–12 devices, which have no native dispatcher.
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    override fun onBackPressed() {
+        if (Build.VERSION.SDK_INT < 33) back()
+    }
 }
