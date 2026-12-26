@@ -1,0 +1,3 @@
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/sound_sticker_pro_logo"
+    android:inset="20dp" />
