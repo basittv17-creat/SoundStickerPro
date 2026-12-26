@@ -31,12 +31,16 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4, command-line tools 20
         with:
           packages: platform-tools
 
       - name: Install Android platform and build tools
-        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+        run: |
+          sdkmanager --channel=0 "platforms;android-37" "build-tools;36.0.0" || {
+            sdkmanager --list --channel=0 | grep -E "platforms;android-" || true
+            exit 1
+          }
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
