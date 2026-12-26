@@ -103,3 +103,7 @@ Re-run Master Command CI and the exact-SHA APK workflow after this correction. N
 - Added safer diagnostics to print only non-secret alias names, separately validate keystore password, alias/PrivateKeyEntry and private-key password. No password or keystore data is written to the repository.
 - Remaining owner gates: confirm alias and upload-key certificate in Play Console; confirm versionCode exceeds current Play history (repository currently uses 1); complete Data safety, privacy URL, Ads, target audience, content rating, store listing and any reviewer-access declarations; complete required closed test for the new personal developer account (12 testers continuously opted in for 14 days); perform real-device and pre-launch report review.
 - A green CI result and valid local signatures do not mean Google Play has approved the app.
+
+## 26 December 2026 – New Play listing
+
+Owner requested application ID `com.stickerpro` and an SDK upgrade. Source now targets Android 17 (API 37), with min SDK 29 unchanged, AGP 9.1.1 and Gradle 9.3.1. The former listing uses `com.SoundSticker.SoundStickerPro`; existing installs are not migrated. CI and signed release verification must pass for the new commit before upload.

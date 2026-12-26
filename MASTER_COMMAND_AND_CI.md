@@ -3,10 +3,10 @@
 **Repository:** https://github.com/basittv17-creat/SoundStickerPro  
 **Target branch:** `main`  
 **Application name:** SoundSticker Pro  
-**Application ID (preserve exactly):** `com.SoundSticker.SoundStickerPro`  
+**Application ID (preserve exactly):** `com.stickerpro`  
 **Android namespace:** `com.soundsticker.studio`  
 **Implementation:** Native Android / Kotlin / Android SDK / MediaCodec  
-**Current baseline:** JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1, compile/target SDK currently 36, min SDK 29.
+**Current baseline:** JDK 17, Gradle 9.3.1, Android Gradle Plugin 9.1.1, compile/target SDK currently 37, min SDK 29.
 
 This file is the implementation brief for Codex or another repository-aware coding agent. It is not proof that the app is finished. The agent must inspect the current source and prove completion through code, tests and CI.
 
@@ -32,7 +32,7 @@ Do not assume that a previously quoted percentage is an exact engineering measur
 ## 2. Non-negotiable technical rules
 
 1. Native Android implementation only: Kotlin and Android SDK APIs. No HTML, CSS, JavaScript, WebView-based app UI, or remote web app.
-2. Keep the exact application ID `com.SoundSticker.SoundStickerPro`. Do not change the namespace, package ID, signing identity or existing user-data paths without a documented migration and a compelling reason.
+2. Use application ID `com.stickerpro` for the new Play listing, per the owner’s request on 26 December 2026. The previous application ID was `com.SoundSticker.SoundStickerPro`; the new app is a separate installation and does not automatically migrate old local app data. Preserve the Kotlin namespace and signing configuration.
 3. Keep the app usable offline for local editing. Internet permission is for explicitly required online functions such as Google Play in-app updates; do not upload user media.
 4. Use Android Storage Access Framework for user-selected files. Never read WhatsApp private databases or private app directories.
 5. Perform image, video and audio decoding/encoding away from the UI thread. Show progress, handle cancellation where practical, and recover cleanly from low memory, low storage, unsupported codecs and malformed input.
@@ -135,7 +135,7 @@ Maintain a GitHub Actions workflow named **Master Command CI** that runs on push
 
 It must:
 - Use JDK 17 and Android SDK platform/build tools matching the project configuration.
-- Set up Gradle 8.11.1 and use Gradle caching.
+- Set up Gradle 9.3.1 and use Gradle caching.
 - Run unit tests, Kotlin compilation and Android lint; fail the job if any of them fail.
 - Upload useful test/lint reports when available.
 - Use read-only repository permissions unless a later documented need requires more.
@@ -600,11 +600,11 @@ Keep this section current against official Google Play and Android documentation
 
 ### 17.1 Current Android submission baseline
 
-- Preserve application ID exactly: `com.SoundSticker.SoundStickerPro`.
-- Compile SDK 36 and target SDK 36 are required for new phone apps and app updates submitted from 31 August 2026. Recheck the official Target API policy on the day of submission.
+- Preserve application ID exactly: `com.stickerpro`.
+- This project uses compile SDK 37 and target SDK 37; Google Play's minimum requirement must be verified separately. Recheck the official Target API policy on the day of submission.
 - Current minimum SDK is 29; do not raise it unless the product's supported-device policy intentionally changes.
 - Current versionCode is 1 and versionName is 1.0.0. Before each Play upload, confirm versionCode is strictly greater than the highest version code already uploaded for this package. Never auto-increment on every debug build or guess the Console's current value.
-- Keep Java/Kotlin-only implementation where possible. The final AAB must be inspected for native `.so` libraries. If any are introduced directly or through an SDK, verify 64-bit ABI coverage and 16 KB ELF alignment. AGP 8.10.1 is above the Android 16 KB-compatible AGP baseline, but it does not repair an incorrectly prebuilt native SDK by itself.
+- Keep Java/Kotlin-only implementation where possible. The final AAB must be inspected for native `.so` libraries. If any are introduced directly or through an SDK, verify 64-bit ABI coverage and 16 KB ELF alignment. AGP 9.1.1 is above the Android 16 KB-compatible AGP baseline, but it does not repair an incorrectly prebuilt native SDK by itself.
 - Keep permissions least-privilege. Current manifest permissions are INTERNET and RECORD_AUDIO; media selection uses Android's system picker. Adding a sensitive permission requires code review, prominent user context where applicable, privacy-policy/Data safety updates and any Play declaration.
 - Keep exported components explicit, sticker provider protected by `com.whatsapp.sticker.READ`, backup disabled, and cleartext traffic disabled.
 
@@ -612,7 +612,7 @@ Keep this section current against official Google Play and Android documentation
 
 Run `python3 scripts/verify_play_release.py --source-only` during Master Command CI. The check must fail closed for:
 - changed application ID;
-- compileSdk/targetSdk below 36;
+- compileSdk/targetSdk below 37;
 - invalid versionCode range;
 - unexpected/missing manifest permissions;
 - incorrect launcher/provider export and permission configuration;
@@ -650,6 +650,6 @@ A passing CI and valid signatures are not Play approval. Do not mark the app Pla
 - Before Release packaging, validate that the upload certificate is RSA 2048 bits or stronger and expires after 22 October 2033. Print the SHA-256 certificate fingerprint (never the private key) so the owner can compare it with the registered Play upload certificate.
 
 
-- Before Play production submission, verify developer identity and register `com.SoundSticker.SoundStickerPro` in Android developer verification. All Play package names are subject to registration from 30 September 2026. Follow the per-package state in Play Console: it may be auto-registered, or may require the Console's manual flow.
+- Before Play production submission, verify developer identity and register `com.stickerpro` in Android developer verification. All Play package names are subject to registration from 30 September 2026. Follow the per-package state in Play Console: it may be auto-registered, or may require the Console's manual flow.
 - Never fabricate Android developer verification ownership-proof assets. If the Console requires `adi-registration.properties`, insert only the exact Console-generated snippet at the exact path it specifies, build/sign the proof APK and follow the Console upload flow.
 - Verify the public privacy-policy page includes a working contact route, and ensure the app-specific support/developer contact fields on the Play listing are verified and operational.

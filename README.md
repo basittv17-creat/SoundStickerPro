@@ -1,6 +1,6 @@
 # SoundSticker Pro
 
-A native, offline Android sticker editor. Application ID `com.SoundSticker.SoundStickerPro`, namespace `com.soundsticker.studio`, minimum SDK 29, compile and target SDK 36.
+A native, offline Android sticker editor. Application ID `com.stickerpro`, namespace `com.soundsticker.studio`, minimum SDK 29, compile and target SDK 37.
 
 ## Editing
 
@@ -19,11 +19,11 @@ The [official Android sticker contract](https://github.com/WhatsApp/stickers/blo
 
 Animated WebP imports support up to 240 frames, 1024 pixels per dimension and 8 MiB. Subframes are composited in order. Blending, disposal, loop count and frame durations are respected. Video sampling adapts to the byte budget. Imported animations retain timing across quality retries. Incompatible timelines, unsupported animated formats or output that still exceeds the budget must be simplified. Originals are retained.
 
-Optional sounds require **WhatsApp for Android 2.26.48.10 or later**. Older versions ignore sounds. Business support is unverified. The app encodes Ogg Opus with MediaCodec and sample-counted Ogg pages. It validates page checksums, sequence, timing, the 10-second limit and the 256 KB limit. Existing MP4 AAC sounds must have no edit list. Codec support depends on the device. The read-protected provider exposes `sticker_sound_file_name` and `stickers_asset/<pack>/<file>` under `com.SoundSticker.SoundStickerPro.packs`. A rejected sound can prevent the entire pack from importing.
+Optional sounds require **WhatsApp for Android 2.26.48.10 or later**. Older versions ignore sounds. Business support is unverified. The app encodes Ogg Opus with MediaCodec and sample-counted Ogg pages. It validates page checksums, sequence, timing, the 10-second limit and the 256 KB limit. Existing MP4 AAC sounds must have no edit list. Codec support depends on the device. The read-protected provider exposes `sticker_sound_file_name` and `stickers_asset/<pack>/<file>` under `com.stickerpro.packs`. A rejected sound can prevent the entire pack from importing.
 
 ## Source verification
 
-Use JDK 17, Gradle 8.11.1, AGP 8.10.1, Android platform 36 and build tools 36.0.0.
+Use JDK 17, Gradle 9.3.1, AGP 9.1.1 (built-in Kotlin), Android platform 37 and build tools 36.0.0.
 
 ```sh
 gradle --no-daemon testDebugUnitTest compileDebugKotlin compileDebugAndroidTestKotlin lintDebug

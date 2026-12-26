@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" formatted="false">SoundSticker Pro</string>
+    <string name="app_name" formatted="false">Sound Sticker Pro</string>
     <string name="menu" formatted="false">Menu</string>
     <string name="language" formatted="false">Language</string>
     <string name="system" formatted="false">System default</string>

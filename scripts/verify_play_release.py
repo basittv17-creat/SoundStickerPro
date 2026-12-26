@@ -13,8 +13,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-EXPECTED_APP_ID = "com.SoundSticker.SoundStickerPro"
-REQUIRED_TARGET = 36
+EXPECTED_APP_ID = "com.stickerpro"
+REQUIRED_TARGET = 37
 MAX_VERSION_CODE = 2_100_000_000
 
 
@@ -49,7 +49,7 @@ def verify_source() -> dict[str, object]:
 
     require(app_id == EXPECTED_APP_ID, f"applicationId changed: expected {EXPECTED_APP_ID}, found {app_id}.")
     require(compile_sdk >= REQUIRED_TARGET, f"compileSdk {compile_sdk} is below required API {REQUIRED_TARGET}.")
-    require(target_sdk >= REQUIRED_TARGET, f"targetSdk {target_sdk} is below current new-app/update requirement API {REQUIRED_TARGET}.")
+    require(target_sdk >= REQUIRED_TARGET, f"targetSdk {target_sdk} is below the project's required API {REQUIRED_TARGET}.")
     require(min_sdk >= 1, f"Invalid minSdk {min_sdk}.")
     require(0 < version_code <= MAX_VERSION_CODE, f"versionCode {version_code} is outside the Google Play supported range.")
 
@@ -180,7 +180,7 @@ def verify_bundle(args: argparse.Namespace, expected: dict[str, object]) -> None
     aab_min = int(android_attr(uses_sdk, "minSdkVersion") or "0")
     aab_target = int(android_attr(uses_sdk, "targetSdkVersion") or "0")
     require(aab_min == expected["min_sdk"], f"AAB minSdk is {aab_min}, expected {expected['min_sdk']}.")
-    require(aab_target >= REQUIRED_TARGET, f"AAB targetSdk is {aab_target}, required at least {REQUIRED_TARGET}.")
+    require(aab_target == expected["target_sdk"], f"AAB targetSdk is {aab_target}, expected {expected['target_sdk']}.")
 
     badging = Path(args.apk_badging).read_text(encoding="utf-8")
     package_match = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'", badging)
@@ -192,7 +192,7 @@ def verify_bundle(args: argparse.Namespace, expected: dict[str, object]) -> None
     require(min_sdk_match is not None and target_sdk_match is not None,
             "Could not read APK minSdk/targetSdk from aapt badging.")
     require(int(min_sdk_match.group(1)) == expected["min_sdk"], "APK minSdk differs from build.gradle.")
-    require(int(target_sdk_match.group(1)) >= REQUIRED_TARGET, "APK targetSdk is below the current Play requirement.")
+    require(int(target_sdk_match.group(1)) == expected["target_sdk"], "APK targetSdk differs from build.gradle.")
 
     verify_native_libraries(bundle, Path(args.bundle_config).read_text(encoding="utf-8"))
     print(f"AAB/APK metadata OK: package={expected['app_id']}; minSdk={aab_min}; targetSdk={aab_target}; versionCode={expected['version_code']}.")

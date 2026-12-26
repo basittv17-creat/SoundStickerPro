@@ -83,8 +83,8 @@ This section separates checks that can be enforced in source/CI from declaration
 
 ### Source and artifact checks enforced by CI
 
-- [x] Application ID remains `com.SoundSticker.SoundStickerPro`; do not change it for an update.
-- [x] `compileSdk 36` and `targetSdk 36`. Google Play requires API 36 or higher for new phone apps and app updates from 31 August 2026. Recheck the policy on submission day.
+- [ ] Verify new listing application ID `com.stickerpro` in the signed AAB; this is a new app, not an update to the old package.
+- [ ] Verify `compileSdk 37` and `targetSdk 37` on the new signed release. Recheck the Play policy on submission day.
 - [x] `minSdk 29` is declared. This is the app's device-availability choice, not a Play rejection by itself.
 - [x] Release `versionCode` is a positive integer within Play's maximum of 2,100,000,000. The owner must confirm it is greater than every version code already uploaded to this app in Play Console before each update.
 - [x] Manifest permissions are limited to Internet and microphone recording; selected photos/videos/audio use Android's system document picker. Any newly added permission must be re-reviewed and disclosed.
@@ -131,7 +131,7 @@ A successful workflow proves that the source checks pass, the produced AAB is st
 ### Android developer verification and package-name registration
 
 - [ ] Complete/confirm developer identity verification in Play Console > Manage account > Account details.
-- [ ] Check Android developer verification > Package names for `com.SoundSticker.SoundStickerPro`. All Play package names must be registered under the Android developer verification rollout effective 30 September 2026.
+- [ ] Check Android developer verification > Package names for `com.stickerpro`. All Play package names must be registered under the Android developer verification rollout effective 30 September 2026.
 - [ ] If Google auto-registered this package, confirm its status is registered and the expected public key is attached.
 - [ ] If manual registration is required, follow the exact Play/Android Developer Console flow. New packages may require the public certificate; existing package names may require a key eligibility check and a Console-generated `adi-registration.properties` proof file inside a signed APK. Never create this snippet yourself; only use the exact value supplied by the Console.
 - [ ] The signed-release workflow will print the upload certificate SHA-256 after the correct alias is selected. Compare it with the certificate/key specified by the package-registration screen as well as the Play App integrity upload-key certificate. These may be distinct verification surfaces; follow the Console's exact instruction.
