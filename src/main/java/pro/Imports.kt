@@ -35,7 +35,7 @@ fun importBatch(root: File, cache: File, autoPackName: String, description: Stri
             if (animated != (motion != null)) throw MixedBatch()
             val layer = EditorLayer("batch",if (animated) LayerKind.STICKER else LayerKind.IMAGE,
                 source.path,fit=Fit.FIT,length=motion?.duration ?: 0)
-            val file = prepared.child("\${100+i}.webp")
+            val file = prepared.child((100+i).toString()+".webp")
             val bytes = exportImage(listOf(layer))
             if (!StorageGuard.hasSpace(prepared.usableSpace,bytes.size.toLong())) throw StorageFull()
             file.atomic { it.write(bytes) }

@@ -1024,7 +1024,7 @@ private fun Studio.renderAndSaveVideoSticker(id: String, packId: String) {
                 validateSticker(sticker, true)
                 stage.refreshTray()
             }
-        }) { dir ->
+        }) {
             repo.setPack(id, packId)
             myStickers()
         }
