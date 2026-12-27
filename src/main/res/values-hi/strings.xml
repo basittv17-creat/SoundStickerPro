@@ -33,8 +33,8 @@
     <string name="step2" formatted="false">२ / ६ · परत खिसकाएँ या दो उँगलियों से आकार बदलें और घुमाएँ। सटीक बदलाव के लिए चुनी हुई परत का बटन दबाएँ।</string>
     <string name="step3" formatted="false">३ / ६ · शब्द या इमोजी जोड़ें। परतों से शैली, दृश्यता, लॉक और क्रम बदलें।</string>
     <string name="step4" formatted="false">४ / ६ · आवाज़ रिकॉर्ड करें या ऑडियो या वीडियो से लें। परत में काटें, देर से चलाएँ, धीमा या म्यूट करें।</string>
-    <string name="step5" formatted="false">५ / ६ · आवाज़ के साथ प्रीव्यू देखें। स्थिर या एनिमेटेड पैक में सेव करें। हर पैक में ३ से ३० स्टिकर चाहिए।</string>
-    <string name="step6" formatted="false">६ / ६ · WhatsApp में जोड़ने, तस्वीरों में सेव करने या स्टिकर की छवि शेयर करने के लिए मेरे पैक खोलें।</string>
+    <string name="step5" formatted="false">५ / ६ · आवाज़ के साथ प्रीव्यू देखें। सेव करें; ऐप हर तीन स्टिकर का ऑटो पैक बनाएगा।</string>
+    <string name="step6" formatted="false">६ / ६ · पूरा पैक WhatsApp में जोड़ने या स्टिकर शेयर करने के लिए मेरे स्टिकर खोलें।</string>
     <string name="create" formatted="false">आवाज़ वाला स्टिकर बनाएँ</string>
     <string name="video" formatted="false">वीडियो से स्टिकर</string>
     <string name="photo" formatted="false">फ़ोटो और आवाज़</string>
@@ -172,7 +172,7 @@
     <string name="busy">मौजूदा काम पूरा करके अपडेट फिर से जाँचें।</string>
     <string name="home_tagline">बनाएँ • एडिट करें • शेयर करें</string>
     <string name="my_stickers_card">मेरे स्टिकर</string>
-    <string name="my_stickers_desc">आपके सेव किए प्रोजेक्ट और स्टिकर पैक</string>
+    <string name="my_stickers_desc">आपके सभी सेव किए स्टिकर, आसान पैक में</string>
     <string name="generate_stickers">स्टिकर बनाएँ</string>
     <string name="generate_desc">तस्वीर या वीडियो से स्टिकर बनाएँ</string>
     <string name="picture_to_sticker">तस्वीर से स्टिकर</string>

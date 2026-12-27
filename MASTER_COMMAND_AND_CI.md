@@ -691,7 +691,7 @@ The owner wants a small, plain, fast app that is easy to understand. Treat **My 
 - Verify static and animated stickers never mix.
 - Verify batch import creates sequential packs in groups of three and rolls back already-created packs if the global pack limit is exceeded.
 - Tap a sticker: the bottom sheet contains only Edit Sticker, Share and Delete.
-- Rename a sticker: the new name persists after app restart and after opening the project; emoji and accessibility description remain unchanged.
+- Rename a sticker: the new name persists after app restart and after reopening My Stickers; emoji and accessibility description remain unchanged.
 - Read a legacy metadata file without a name property and verify no migration crash.
 - Delete a sticker: its image, sound and metadata are removed together and the tray is refreshed.
 - Verify an incomplete one- or two-sticker draft is visible locally but is not advertised by the WhatsApp provider.

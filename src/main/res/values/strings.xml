@@ -33,8 +33,8 @@
     <string name="step2" formatted="false">2 / 6 · Drag a layer or use two fingers to resize and rotate it. Tap the selected layer button for precise controls.</string>
     <string name="step3" formatted="false">3 / 6 · Add text or emoji. Use Layers to change style, visibility, locks and order.</string>
     <string name="step4" formatted="false">4 / 6 · Record voice or import sound from audio or video. Edit its layer to trim, delay, fade or mute it.</string>
-    <string name="step5" formatted="false">5 / 6 · Preview the full result with sound. Save to a matching static or animated pack. Each pack needs 3–30 stickers.</string>
-    <string name="step6" formatted="false">6 / 6 · Open My packs to add to WhatsApp, save to Pictures or share a sticker image.</string>
+    <string name="step5" formatted="false">5 / 6 · Preview the result with sound. Save it; the app groups three compatible stickers into an automatic pack.</string>
+    <string name="step6" formatted="false">6 / 6 · Open My Stickers to add a complete pack to WhatsApp or share a sticker image.</string>
     <string name="create" formatted="false">Create a sound sticker</string>
     <string name="video" formatted="false">Video to sticker</string>
     <string name="photo" formatted="false">Photo + voice</string>
@@ -172,7 +172,7 @@
     <string name="busy">Finish the current task and check for updates again.</string>
     <string name="home_tagline">Create • Edit • Share</string>
     <string name="my_stickers_card">My Stickers</string>
-    <string name="my_stickers_desc">Your saved projects and sticker packs</string>
+    <string name="my_stickers_desc">Your saved stickers, grouped into simple packs</string>
     <string name="generate_stickers">Generate Stickers</string>
     <string name="generate_desc">Create a sticker from a picture or video</string>
     <string name="picture_to_sticker">Picture to Sticker</string>

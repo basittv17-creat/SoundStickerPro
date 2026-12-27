@@ -33,8 +33,8 @@
     <string name="step2" formatted="false">۲ / ۶ · تہہ کھینچیں یا دو انگلیوں سے سائز اور زاویہ بدلیں۔ درست تبدیلی کے لیے منتخب تہہ کا بٹن دبائیں۔</string>
     <string name="step3" formatted="false">۳ / ۶ · عبارت یا ایموجی لگائیں۔ تہوں سے انداز، نمائش، لاک اور ترتیب بدلیں۔</string>
     <string name="step4" formatted="false">۴ / ۶ · آواز ریکارڈ کریں یا ویڈیو یا آڈیو سے لیں۔ اس کی تہہ سے تراشیں، تاخیر دیں، مدھم یا خاموش کریں۔</string>
-    <string name="step5" formatted="false">۵ / ۶ · آواز کے ساتھ نتیجہ دیکھیں۔ ساکن یا متحرک پیک میں محفوظ کریں۔ ہر پیک میں ۳ سے ۳۰ اسٹیکر درکار ہیں۔</string>
-    <string name="step6" formatted="false">۶ / ۶ · واٹس ایپ میں شامل کرنے، تصاویر میں محفوظ کرنے یا تصویر بھیجنے کے لیے میرے پیک کھولیں۔</string>
+    <string name="step5" formatted="false">۵ / ۶ · آواز کے ساتھ نتیجہ دیکھیں۔ محفوظ کریں؛ ایپ ہر تین اسٹیکرز کا خودکار پیک بنائے گی۔</string>
+    <string name="step6" formatted="false">۶ / ۶ · مکمل پیک واٹس ایپ میں شامل کرنے یا اسٹیکر شیئر کرنے کے لیے میرے اسٹیکرز کھولیں۔</string>
     <string name="create" formatted="false">آواز والا اسٹیکر بنائیں</string>
     <string name="video" formatted="false">ویڈیو سے اسٹیکر</string>
     <string name="photo" formatted="false">تصویر اور آواز</string>
@@ -172,7 +172,7 @@
     <string name="busy">موجودہ کام مکمل کر کے دوبارہ اپ ڈیٹ چیک کریں۔</string>
     <string name="home_tagline">بنائیں • ایڈٹ کریں • شیئر کریں</string>
     <string name="my_stickers_card">میرے اسٹیکرز</string>
-    <string name="my_stickers_desc">آپ کے محفوظ شدہ پروجیکٹس اور اسٹیکر پیکس</string>
+    <string name="my_stickers_desc">آپ کے تمام محفوظ اسٹیکرز، آسان پیکس میں</string>
     <string name="generate_stickers">اسٹیکرز بنائیں</string>
     <string name="generate_desc">تصویر یا ویڈیو سے اسٹیکر بنائیں</string>
     <string name="picture_to_sticker">تصویر سے اسٹیکر</string>
