@@ -107,3 +107,37 @@ Re-run Master Command CI and the exact-SHA APK workflow after this correction. N
 ## 26 December 2026 – New Play listing
 
 Owner requested application ID `com.stickerpro` and an SDK upgrade. Source now targets Android 17 (API 37), with min SDK 29 unchanged, AGP 9.1.1 and Gradle 9.3.1. The former listing uses `com.SoundSticker.SoundStickerPro`; existing installs are not migrated. CI and signed release verification must pass for the new commit before upload.
+
+
+## My Stickers — lightweight saved-sticker library — 27 December 2026
+
+Implemented in the current source revision:
+- Added a dedicated My Stickers screen, separate from My Projects, with compact pack cards and asynchronously decoded 96 px thumbnails.
+- Added a three-action bottom sheet: Edit Sticker, Share and Delete. The name editor changes only the sticker display name.
+- Added a backward-compatible name field to sticker metadata sidecars and project metadata. Older sidecars without the field continue to load; emoji and accessibility descriptions are preserved during rename.
+- Added automatic localized pack names. New static/animated packs are filled to three stickers; batch imports are split into groups of three, with any final partial group retained as a local draft.
+- Removed normal save/batch-import pack-name prompts. The existing ten-pack limit is surfaced clearly rather than silently adding a fourth sticker to an auto-pack.
+- Added the editable SVG design sketch and style guide under docs/design/. These are documentation assets only and are not included in the APK.
+- Added unit coverage for automatic pack naming, metadata backward compatibility and project metadata persistence.
+
+Verification status:
+- This source update is committed to main; Master Command CI must be checked for this exact commit before calling the source change verified.
+- Physical-device checks remain pending: tap/action-sheet behavior, thumbnail memory on a low-memory device, Urdu RTL layout, batch-import rollback, and real WhatsApp import/playback for complete packs.
+- No APK/AAB is claimed or distributed by this change.
+
+
+## My Stickers — lightweight saved-sticker library — 27 December 2026
+
+Implemented in the current source revision:
+- Added a dedicated My Stickers screen, separate from My Projects, with compact pack cards and asynchronously decoded 96 px thumbnails.
+- Added a three-action bottom sheet: Edit Sticker, Share and Delete. The name editor changes only the sticker display name.
+- Added a backward-compatible name field to sticker metadata sidecars and project metadata. Older sidecars without the field continue to load; emoji and accessibility descriptions are preserved during rename.
+- Added automatic localized pack names. New static/animated packs are filled to three stickers; batch imports are split into groups of three, with any final partial group retained as a local draft.
+- Removed normal save/batch-import pack-name prompts. The existing ten-pack limit is surfaced clearly rather than silently adding a fourth sticker to an auto-pack.
+- Added the editable SVG design sketch and style guide under docs/design/. These are documentation assets only and are not included in the APK.
+- Added unit coverage for automatic pack naming, metadata backward compatibility and project metadata persistence.
+
+Verification status:
+- This source update is committed to main; Master Command CI must be checked for this exact commit before calling the source change verified.
+- Physical-device checks remain pending: tap/action-sheet behavior, thumbnail memory on a low-memory device, Urdu RTL layout, batch-import rollback, and real WhatsApp import/playback for complete packs.
+- No APK/AAB is claimed or distributed by this change.

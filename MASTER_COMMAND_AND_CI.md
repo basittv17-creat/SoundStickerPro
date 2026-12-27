@@ -653,3 +653,47 @@ A passing CI and valid signatures are not Play approval. Do not mark the app Pla
 - Before Play production submission, verify developer identity and register `com.stickerpro` in Android developer verification. All Play package names are subject to registration from 30 September 2026. Follow the per-package state in Play Console: it may be auto-registered, or may require the Console's manual flow.
 - Never fabricate Android developer verification ownership-proof assets. If the Console requires `adi-registration.properties`, insert only the exact Console-generated snippet at the exact path it specifies, build/sign the proof APK and follow the Console upload flow.
 - Verify the public privacy-policy page includes a working contact route, and ensure the app-specific support/developer contact fields on the Play listing are verified and operational.
+
+
+---
+
+## 18. My Stickers — simple saved-sticker library
+
+The owner wants a small, plain, fast app that is easy to understand. Treat **My Stickers** as the user's saved-sticker library, separate from **My Projects**. Follow the visual reference and style guide in the design folder: MY_STICKERS_UI.md and my-stickers-flow.svg.
+
+### Product behavior
+
+- The home-screen **My Stickers** entry opens the saved sticker library, not the project gallery. Keep **My Projects** as a separate, reachable destination.
+- Show saved stickers as small thumbnails grouped under their pack name. A pack header opens the existing pack detail screen.
+- Generate pack names automatically using the selected app language, for example “Sticker Pack 1”, “Sticker Pack 2”. Do not ask the user to type a pack name during normal save or batch import.
+- Keep static and animated stickers in separate packs. Fill an automatically created pack to three stickers, then create the next pack. Each new auto-pack is therefore WhatsApp-ready once all three valid stickers are saved.
+- Batch imports are divided into groups of three. If the final group contains only one or two stickers, keep it as a local draft; do not offer it to WhatsApp until it contains at least three valid stickers.
+- Respect the existing global 10-pack limit. If the limit is reached, show a clear message and do not silently merge stickers into a pack that is already full by the three-sticker UI rule.
+- Keep the official WhatsApp contract validator (3–30 stickers per pack). The app's new automatic workflow intentionally creates three-sticker packs; legacy packs containing more than three remain readable.
+- When a user taps a sticker in My Stickers, show a compact native bottom action sheet with only **Edit Sticker**, **Share**, and **Delete**. Do not add Move or other controls to this simple screen.
+- **Edit Sticker** opens one native name field with Save / Cancel. Persist a dedicated sticker name property in the existing metadata sidecar. Preserve emoji and accessibility description when renaming. Old sidecars without a name must remain backward-compatible.
+- Share must use the existing safe Android share / WhatsApp pack flow. Delete must remove the sticker, attached audio and metadata atomically through PackStore.edit, then refresh the tray.
+- Keep the existing image/audio editing pipeline and project editor. Do not create a second editor or embed screenshots as app UI.
+
+### Visual and performance rules
+
+- Native Android Views only; no WebView, new UI framework, remote assets or added dependency.
+- Use a light lavender background, white rounded pack cards, dark readable text and one restrained purple accent.
+- Use compact thumbnails decoded asynchronously at 96 px. Do not retain full-resolution source bitmaps in the library screen.
+- Use the existing app fonts and spacing helpers. Keep touch targets accessible, add content descriptions, and provide English, Urdu and Hindi strings with correct Urdu RTL behavior.
+- The SVG is a documentation reference only. Do not bundle it or any poster image in the APK.
+
+### Acceptance tests
+
+- Save a first sticker: create an automatically named static or animated pack without asking for a pack name.
+- Save the second and third compatible stickers: add them to that same partial pack.
+- Save a fourth compatible sticker: create the next automatic pack with the next unique name.
+- Verify static and animated stickers never mix.
+- Verify batch import creates sequential packs in groups of three and rolls back already-created packs if the global pack limit is exceeded.
+- Tap a sticker: the bottom sheet contains only Edit Sticker, Share and Delete.
+- Rename a sticker: the new name persists after app restart and after opening the project; emoji and accessibility description remain unchanged.
+- Read a legacy metadata file without a name property and verify no migration crash.
+- Delete a sticker: its image, sound and metadata are removed together and the tray is refreshed.
+- Verify an incomplete one- or two-sticker draft is visible locally but is not advertised by the WhatsApp provider.
+- Run unit tests, Kotlin compilation, Android test compilation and lint in Master Command CI. Record physical-device/WhatsApp checks separately; do not claim them from source-only CI.
+- Keep this feature out of APK/AAB release claims until the exact-commit CI gate and required device tests pass.
