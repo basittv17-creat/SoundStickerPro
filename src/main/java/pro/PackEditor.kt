@@ -245,7 +245,7 @@ private fun Studio.stickerActions(dir: File, sticker: File, index: Int) {
         setPadding(dp(18),dp(15),dp(18),dp(20))
         background = GradientDrawable().apply {
             setColor(Color.WHITE)
-            cornerRadii = FloatArray(8) { dp(22).toFloat() }
+            setCornerRadii(FloatArray(8) { dp(22).toFloat() })
         }
     }
     panel.addView(View(this).apply {

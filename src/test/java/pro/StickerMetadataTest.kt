@@ -24,10 +24,11 @@ class StickerMetadataTest {
         val dir = createTempDir(prefix = "sticker-metadata-legacy")
         try {
             val sticker = File(dir, "124.webp").apply { writeBytes(byteArrayOf(1)) }
-            java.util.Properties().apply {
+            val legacy = java.util.Properties().apply {
                 setProperty("emoji","😊")
                 setProperty("accessibilityText","Old description")
-            }.store(File(dir, "124.meta").outputStream(), null)
+            }
+            File(dir, "124.meta").outputStream().use { legacy.store(it,null) }
             assertEquals(StickerMetadata("😊", "Old description", ""), StickerMetadataStore.read(sticker))
         } finally {
             dir.deleteRecursively()
