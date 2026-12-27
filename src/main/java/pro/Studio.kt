@@ -280,6 +280,7 @@ class Studio : Activity() {
                 "video-editor" -> videoEditor(checkNotNull(projectId))
                 "video-preview" -> videoStickerPreview(checkNotNull(projectId))
                 "gallery" -> projectGallery()
+                "my-stickers" -> myStickers()
                 "generate" -> generateScreen()
                 "pack" -> pack(filesDir.child(checkNotNull(packId)))
                 else -> home()

@@ -124,7 +124,6 @@ fun Studio.myStickers() {
     clear("my-stickers")
     label(s(S.my_stickers_card),24f)
     label(s(S.my_stickers_desc),14f)
-    button(S.home) { home() }
     button(S.projects) { projectGallery() }
 
     work({
