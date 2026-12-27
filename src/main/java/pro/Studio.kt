@@ -70,6 +70,7 @@ class Studio : Activity() {
         when (error) {
             is CancellationException, is InterruptedException -> return
             is StorageFull -> msg(S.space)
+            is PackLimitReached -> msg(S.auto_pack_limit)
             is OutOfMemoryError, is TooLarge -> msg(S.large)
             is InvalidSound -> msg(S.bad_audio)
             is UnsupportedMedia, is MediaCodec.CodecException, is ImageDecoder.DecodeException -> msg(S.unsupported)

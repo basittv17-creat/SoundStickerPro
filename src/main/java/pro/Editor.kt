@@ -29,7 +29,7 @@ fun Studio.home() {
             setTextColor(0xff66557f.toInt())
         },-1,-2)
     },-1,-2)
-    homeActionCard(s(S.my_stickers_card),s(S.my_stickers_desc),"▣",0xff6500d8.toInt()) { projectGallery() }
+    homeActionCard(s(S.my_stickers_card),s(S.my_stickers_desc),"▣",0xff6500d8.toInt()) { myStickers() }
     homeActionCard(s(S.generate_stickers),s(S.generate_desc),"✦",0xffffbe2e.toInt(),true) { generateScreen() }
 }
 
@@ -56,14 +56,6 @@ fun Studio.projectGallery(page: Int = 0) {
                 work({ repo.rename(p.id,title) }) { projectGallery() }
             } }
             button(s(S.delete)+" · "+p.name) { confirm { work({ check(repo.delete(p.id)) }) { projectGallery() } } }
-        }
-        val savedPacks = PackStore.list(filesDir)
-        if (savedPacks.isNotEmpty()) {
-            label(s(S.my_sticker_packs),21f)
-            savedPacks.forEach { d ->
-                val type=s(if(d.name.startsWith("v")) S.animated_pack else S.static_pack)
-                button("${d.displayTitle()} · $type · ${d.items().size}/${StickerRules.MAX_STICKERS_PER_PACK}") { pack(d) }
-            }
         }
         if (offset+12 < projects.size) button(S.next) { projectGallery(offset/12+1) }
     }

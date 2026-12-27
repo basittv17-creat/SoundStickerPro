@@ -3,7 +3,7 @@ package pro
 import java.io.File
 import java.util.Properties
 
-data class StickerMetadata(val emoji: String = "😊", val accessibilityText: String = "Sound sticker") {
+data class StickerMetadata(val emoji: String = "😊", val accessibilityText: String = "Sound sticker", val name: String = "") {
     fun tags(): List<String> {
         require(emoji.length in 1..16)
         val result = mutableListOf<String>()
@@ -33,6 +33,7 @@ data class StickerMetadata(val emoji: String = "😊", val accessibilityText: St
         tags()
         require(accessibilityText.isNotBlank() && accessibilityText.length <= 80 &&
             accessibilityText.none(Char::isISOControl))
+        require(name.length <= 80 && name.none(Char::isISOControl))
         return this
     }
 }
@@ -52,7 +53,7 @@ object StickerMetadataStore {
         val properties = Properties()
         file.inputStream().use(properties::load)
         return StickerMetadata(checkNotNull(properties.getProperty("emoji")),
-            checkNotNull(properties.getProperty("accessibilityText"))).checked()
+            checkNotNull(properties.getProperty("accessibilityText")), properties.getProperty("name", "")).checked()
     }
 
     fun read(sticker: File) = runCatching { checked(sticker) }.getOrDefault(StickerMetadata())
@@ -63,6 +64,7 @@ object StickerMetadataStore {
         val properties = Properties().apply {
             setProperty("emoji",metadata.emoji)
             setProperty("accessibilityText",metadata.accessibilityText)
+            setProperty("name",metadata.name)
         }
         sidecar(sticker).atomic { properties.store(it,"SoundSticker Pro") }
     }

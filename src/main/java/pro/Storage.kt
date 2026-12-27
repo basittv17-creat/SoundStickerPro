@@ -34,6 +34,7 @@ fun File.atomic(write: (OutputStream) -> Unit) {
 }
 
 class StorageFull : IOException()
+class PackLimitReached : IOException()
 class UnsupportedMedia : IOException()
 class TooLarge : IOException()
 class InvalidSound : IOException()

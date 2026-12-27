@@ -278,7 +278,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         require(name.isNotBlank() && updated >= 0)
         val project = EditorProject(folder.name, name, updated,
             layers(p, "layer."), p.getProperty("canvasColor","0").toInt(), p.getProperty("pack",""), p.getProperty("original",""),
-            StickerMetadata(p.getProperty("emoji","😊"), p.getProperty("description","Sound sticker")))
+            StickerMetadata(p.getProperty("emoji","😊"), p.getProperty("description","Sound sticker"), p.getProperty("stickerName","")))
         checkSources(folder,project.layers)
         if (!history) return Journal(project)
         val legacy = folder.child("history.properties")
@@ -311,6 +311,7 @@ class ProjectRepository(private val root: File, private val historyLimit: Int = 
         p["original"] = project.original
         p["emoji"] = project.metadata.emoji
         p["description"] = project.metadata.accessibilityText
+        p["stickerName"] = project.metadata.name
         fun write(key: String, layers: List<EditorLayer>) {
             p[key + "count"] = layers.size.toString()
             val prefix = if (key == "layer.") key else key + "layer."
