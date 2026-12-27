@@ -264,7 +264,7 @@ private fun Studio.stickerActions(dir: File, sticker: File, index: Int) {
         setPadding(dp(3),0,dp(3),dp(13))
     })
 
-    lateinit var sheet: AlertDialog
+    var sheet: AlertDialog? = null
     val actions = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
@@ -298,7 +298,7 @@ private fun Studio.stickerActions(dir: File, sticker: File, index: Int) {
                 maxLines = 2
             },LinearLayout.LayoutParams(-1,-2))
             setOnClickListener {
-                sheet.dismiss()
+                sheet?.dismiss()
                 this@stickerActions.safe(action)
             }
         }
@@ -327,7 +327,7 @@ private fun Studio.stickerActions(dir: File, sticker: File, index: Int) {
     }
     panel.addView(actions,LinearLayout.LayoutParams(-1,-2))
     sheet = dialog(AlertDialog.Builder(this).setView(panel))
-    sheet.window?.let { window ->
+    sheet?.window?.let { window ->
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         window.setGravity(Gravity.BOTTOM)
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
