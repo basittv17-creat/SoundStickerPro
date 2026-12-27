@@ -54,6 +54,19 @@ class ProjectRepositoryTest {
         }
     }
 
+    @Test fun persistsStickerDisplayNameInProjectMetadata() {
+        val root = createTempDir(prefix = "sound-project-sticker-name")
+        try {
+            val metadata = StickerMetadata("🔥", "A celebration", "Party")
+            val repository = ProjectRepository(root)
+            val project = repository.create("Named sticker", "named_sticker", metadata = metadata)
+            val reopened = ProjectRepository(root).load(project.id)!!
+            assertEquals(metadata, reopened.metadata)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun undoRedoAndReorderWork() {
         val root = createTempDir(prefix = "sound-history")
         try {

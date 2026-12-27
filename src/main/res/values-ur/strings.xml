@@ -223,4 +223,11 @@
     <string name="video_pack_full_message">کسی اینیمیٹڈ پیک میں مزید اسٹیکر کی جگہ نہیں۔ نیا اینیمیٹڈ پیک بنائیں یا موجودہ پیک میں جگہ خالی کریں۔</string>
     <string name="video_create_pack">پیک بنائیں</string>
     <string name="video_pack_created">اینیمیٹڈ پیک بن گیا۔ اسٹیکر شامل کرنے کے لیے دوبارہ مکمل یا پیک میں محفوظ کریں دبائیں۔</string>
- </resources>
+     <string name="edit_sticker" formatted="false">اسٹیکر کا نام ایڈٹ کریں</string>
+    <string name="sticker_name" formatted="false">اسٹیکر کا نام</string>
+    <string name="sticker_default_name">اسٹیکر %1$d</string>
+    <string name="auto_pack_name" formatted="false">اسٹیکر پیک</string>
+    <string name="auto_pack_limit" formatted="false">آپ کے 10 پیک مکمل ہو چکے ہیں۔ مزید اسٹیکرز محفوظ کرنے کے لیے کوئی پیک حذف کریں۔</string>
+    <string name="my_stickers_empty" formatted="false">آپ کے محفوظ کردہ اسٹیکرز یہاں نظر آئیں گے۔ شروع کرنے کے لیے نیا اسٹیکر بنائیں۔</string>
+    <string name="pack_count">%1$d اسٹیکرز</string>
+</resources>

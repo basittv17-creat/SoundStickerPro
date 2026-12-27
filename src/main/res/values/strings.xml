@@ -223,4 +223,11 @@
     <string name="video_pack_full_message">No animated pack has room for another sticker. Create another animated pack or free space in an existing one.</string>
     <string name="video_create_pack">Create Pack</string>
     <string name="video_pack_created">Animated pack created. Tap Done or Save in Pack again to add this sticker.</string>
- </resources>
+     <string name="edit_sticker" formatted="false">Edit Sticker</string>
+    <string name="sticker_name" formatted="false">Sticker name</string>
+    <string name="sticker_default_name">Sticker %1$d</string>
+    <string name="auto_pack_name" formatted="false">Sticker Pack</string>
+    <string name="auto_pack_limit" formatted="false">You have reached the 10-pack limit. Delete a pack to save more stickers.</string>
+    <string name="my_stickers_empty" formatted="false">Your saved stickers will appear here. Create a sticker to get started.</string>
+    <string name="pack_count">%1$d stickers</string>
+</resources>

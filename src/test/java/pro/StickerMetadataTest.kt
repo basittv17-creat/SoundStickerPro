@@ -6,11 +6,11 @@ import org.junit.Test
 import java.io.File
 
 class StickerMetadataTest {
-    @Test fun savesAndReadsCustomEmojiAndDescription() {
+    @Test fun savesAndReadsCustomEmojiDescriptionAndName() {
         val dir = createTempDir(prefix = "sticker-metadata")
         try {
             val sticker = File(dir, "123.webp").apply { writeBytes(byteArrayOf(1, 2, 3)) }
-            val expected = StickerMetadata("🔥🎉", "A celebration sticker")
+            val expected = StickerMetadata("🔥🎉", "A celebration sticker", "Celebration")
             StickerMetadataStore.write(sticker, expected)
             assertEquals(expected, StickerMetadataStore.read(sticker))
             assertTrue(StickerMetadataStore.delete(sticker))
@@ -20,10 +20,21 @@ class StickerMetadataTest {
         }
     }
 
-    @Test fun rejectsEmptyOrOversizedMetadata() {
+    @Test fun readsLegacyMetadataWithoutAName() {
+        val dir = createTempDir(prefix = "sticker-metadata-legacy")
+        try {
+            val sticker = File(dir, "124.webp").apply { writeBytes(byteArrayOf(1)) }
+            File(dir, "124.meta").writeText("emoji=😊\naccessibilityText=Old description\n")
+            assertEquals(StickerMetadata("😊", "Old description", ""), StickerMetadataStore.read(sticker))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun rejectsEmptyOrOversizedMetadataAndNames() {
         val dir = createTempDir(prefix = "sticker-metadata-invalid")
         try {
-            val sticker = File(dir, "123.webp").apply { writeBytes(byteArrayOf(1)) }
+            val sticker = File(dir, "125.webp").apply { writeBytes(byteArrayOf(1)) }
             try {
                 StickerMetadataStore.write(sticker, StickerMetadata("", "Description"))
                 throw AssertionError("Expected empty emoji rejection")
@@ -31,6 +42,10 @@ class StickerMetadataTest {
             try {
                 StickerMetadataStore.write(sticker, StickerMetadata("😊", "x".repeat(81)))
                 throw AssertionError("Expected long description rejection")
+            } catch (_: IllegalArgumentException) {}
+            try {
+                StickerMetadataStore.write(sticker, StickerMetadata("😊", "Description", "x".repeat(81)))
+                throw AssertionError("Expected long name rejection")
             } catch (_: IllegalArgumentException) {}
             assertEquals(StickerMetadata(), StickerMetadataStore.read(sticker))
         } finally {

@@ -223,4 +223,11 @@
     <string name="video_pack_full_message">किसी एनिमेटेड पैक में एक और स्टिकर की जगह नहीं है। नया एनिमेटेड पैक बनाएँ या मौजूदा पैक में जगह खाली करें।</string>
     <string name="video_create_pack">पैक बनाएँ</string>
     <string name="video_pack_created">एनिमेटेड पैक बन गया। स्टिकर जोड़ने के लिए फिर से Done या Save in Pack दबाएँ।</string>
- </resources>
+     <string name="edit_sticker" formatted="false">स्टिकर का नाम एडिट करें</string>
+    <string name="sticker_name" formatted="false">स्टिकर का नाम</string>
+    <string name="sticker_default_name">स्टिकर %1$d</string>
+    <string name="auto_pack_name" formatted="false">स्टिकर पैक</string>
+    <string name="auto_pack_limit" formatted="false">आपके 10 पैक पूरे हो गए हैं। और स्टिकर सेव करने के लिए कोई पैक हटाएँ।</string>
+    <string name="my_stickers_empty" formatted="false">आपके सेव किए स्टिकर यहाँ दिखेंगे। शुरू करने के लिए नया स्टिकर बनाएँ।</string>
+    <string name="pack_count">%1$d स्टिकर</string>
+</resources>
