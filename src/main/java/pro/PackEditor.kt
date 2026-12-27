@@ -351,6 +351,101 @@ private fun Studio.editStickerName(dir: File, sticker: File, index: Int) {
 }
 
 fun Studio.pack(dir: File) {
+    clear("pack")
+    packId = dir.name
+    val items = dir.items()
+    label(dir.displayTitle(),22f)
+    if (runCatching { dir.title() }.isFailure) label(s(S.damaged_pack))
+    label(s(if (dir.name.startsWith("v")) S.animated_pack else S.static_pack)+" · "+items.size)
+    if (!StickerRules.isValidPackSize(items.size)) label(s(S.minimum))
+    else {
+        label(s(S.wa_note),14f)
+        val options = listOf(S.whatsapp to "com.whatsapp",S.business to "com.whatsapp.w4b")
+        val buttons = options.mapIndexed { i,(label,pkg) ->
+            button(label) {
+                // Revalidate immediately before handing the current pack to either client.
+                work({
+                    synchronized(PackStore) {
+                        validatePack(dir)
+                        dir.title()
+                    }
+                }, { msg(S.pack_invalid) }) { title ->
+                    val intent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").setPackage(pkg)
+                        .putExtra("sticker_pack_id",dir.name)
+                        .putExtra("sticker_pack_name",title)
+                        .putExtra("sticker_pack_authority","$packageName.packs")
+                    if (intent.resolveActivity(packageManager) == null) msg(S.wa_error)
+                    else runCatching { startActivityForResult(intent,41+i) }.onFailure { msg(S.wa_error) }
+                }
+            }.apply { isEnabled = false; alpha = .45f }
+        }
+        work({ validatePack(dir) },{ msg(S.pack_invalid) }) {
+            buttons.forEach { it.isEnabled = true; it.alpha = 1f }
+        }
+    }
+    if (items.size < StickerRules.MIN_STICKERS_PER_PACK) button(S.add_another) {
+        if (dir.name.startsWith("v")) pick(1,"video/*","image/webp") else pick(1,"image/*")
+    }
+    if (items.isNotEmpty()) button(S.repair) {
+        work({ PackStore.edit(filesDir,dir.name) { it.refreshTray() } }) { pack(it) }
+    }
+    button(S.home) { home() }
+    items.forEachIndexed { index,file ->
+        val meta = StickerMetadataStore.read(file)
+        val voice = runCatching { file.voice() }.getOrNull()
+        val attached = file.sound().exists() || file.aac().exists()
+        if (attached && voice == null) label(s(S.remove_sound_hint))
+        val iv = ImageView(this)
+        body.addView(iv,-1,dp(150))
+        thumbnail(iv,meta.name.ifBlank { meta.accessibilityText }) { image(file,224,true) }
+        button("${index+1} · ${meta.name.ifBlank { getString(S.sticker_default_name,index+1) }} · ${meta.emoji}") {
+            choose(s(S.details),listOf(S.preview,S.details,S.copy,S.gallery,S.share,S.delete).map(::s)) { action ->
+                when (action) {
+                    0 -> work({
+                        validateSticker(file,dir.name.startsWith("v"))
+                        Rendered(file.readBytes(),voice?.readBytes(),dir.name.startsWith("v"))
+                    }) { preview(it) }
+                    1 -> Form().run {
+                        val emoji = field(S.emoji,meta.emoji)
+                        val desc = field(S.description,meta.accessibilityText)
+                        show(S.details) {
+                            val updated = StickerMetadata(emoji.text.toString().trim(),desc.text.toString().trim(),meta.name).checked()
+                            work({ PackStore.edit(filesDir,dir.name) { stage ->
+                                StickerMetadataStore.write(stage.child(file.name),updated)
+                            } }) { pack(it) }
+                        }
+                    }
+                    2 -> work({
+                        if (attached && voice == null) throw InvalidSound()
+                        importProject(null,dir.displayTitle(),dir.name,file.name,meta,voice=voice) {
+                            StorageGuard.copyFile(file,it,StickerRules.MAX_ANIMATED_WEBP_BYTES)
+                        }
+                    }) { openProject(it.id) }
+                    3,4 -> gallery(dir,file,action == 4)
+                    else -> confirm {
+                        work({ PackStore.edit(filesDir,dir.name) { stage ->
+                            val item = stage.child(file.name)
+                            item.removeSounds()
+                            StickerMetadataStore.delete(item)
+                            check(item.delete())
+                            stage.refreshTray()
+                        } }) { pack(it) }
+                    }
+                }
+            }
+        }
+        if (attached) button(S.remove_voice) {
+            confirm(S.remove_voice_confirm,S.remove_voice) {
+                work({ PackStore.edit(filesDir,dir.name) { it.child(file.name).removeSounds() } }) { pack(it) }
+            }
+        }
+        if (voice != null) {
+            button(S.play) { work({ validateSound(voice); voice.readBytes() }) { play(it) } }
+            button(S.stop) { stopAudio() }
+        }
+    }
+    button(s(S.delete)+" · "+dir.displayTitle()) { confirm { work({ PackStore.delete(dir) }) { home() } } }
+}
 
 private fun Studio.gallery(dir: File, sticker: File, share: Boolean) {
     if (share) {
