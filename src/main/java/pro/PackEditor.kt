@@ -122,6 +122,7 @@ private fun Studio.saveTo(p: EditorProject, out: Rendered, replace: Boolean) {
 
 fun Studio.myStickers() {
     clear("my-stickers")
+    body.setBackgroundColor(0xfff7f5fb.toInt())
     label(s(S.my_stickers_card),24f)
     label(s(S.my_stickers_desc),14f)
     button(S.projects) { projectGallery() }
