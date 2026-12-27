@@ -20,8 +20,8 @@ fun Studio.pick(code: Int, vararg types: String) {
 class MixedBatch : IllegalArgumentException()
 
 // Decode outside the provider lock. Publish only after every selection validates.
-fun importBatch(root: File, cache: File, title: String, description: String, count: Int,
-                copy: (Int,File) -> Unit): File {
+fun importBatch(root: File, cache: File, autoPackName: String, description: String, count: Int,
+                copy: (Int,File) -> Unit): List<File> {
     require(StickerRules.isValidPackSize(count))
     val prepared = java.nio.file.Files.createTempDirectory(cache.toPath(),"batch-").toFile()
     try {
@@ -35,7 +35,7 @@ fun importBatch(root: File, cache: File, title: String, description: String, cou
             if (animated != (motion != null)) throw MixedBatch()
             val layer = EditorLayer("batch",if (animated) LayerKind.STICKER else LayerKind.IMAGE,
                 source.path,fit=Fit.FIT,length=motion?.duration ?: 0)
-            val file = prepared.child("${100+i}.webp")
+            val file = prepared.child("\${100+i}.webp")
             val bytes = exportImage(listOf(layer))
             if (!StorageGuard.hasSpace(prepared.usableSpace,bytes.size.toLong())) throw StorageFull()
             file.atomic { it.write(bytes) }
@@ -43,17 +43,31 @@ fun importBatch(root: File, cache: File, title: String, description: String, cou
             validateSticker(file,animated)
             check(source.delete())
         }
-        prepared.refreshTray()
+        val preparedStickers = checkNotNull(prepared.listFiles())
+            .filter { it.isFile && it.extension.equals("webp",true) }
+            .sortedBy { it.name }
+        require(preparedStickers.size == count)
         return synchronized(PackStore) {
-            val prefix = if (animated) "v" else "a"
-            PackStore.list(root)
-            var stamp = System.currentTimeMillis()
-            while (root.child(prefix+stamp).exists()) stamp++
-            PackStore.edit(root,prefix+stamp,title) { stage ->
-                for (file in checkNotNull(prepared.listFiles())) {
-                    checkpoint()
-                    StorageGuard.copyFile(file,stage.child(file.name),StickerRules.MAX_ANIMATED_WEBP_BYTES)
+            val created = mutableListOf<File>()
+            try {
+                for (group in preparedStickers.chunked(StickerRules.MIN_STICKERS_PER_PACK)) {
+                    if (PackStore.list(root).size >= StickerRules.MAX_PACKS) throw PackLimitReached()
+                    val prefix = if (animated) "v" else "a"
+                    val id = PackNaming.nextId(root,prefix)
+                    val title = PackNaming.nextTitle(root,autoPackName)
+                    val pack = PackStore.edit(root,id,title) { stage ->
+                        group.forEach { file ->
+                            checkpoint()
+                            StorageGuard.copyFile(file,stage.child(file.name),StickerRules.MAX_ANIMATED_WEBP_BYTES)
+                        }
+                        stage.refreshTray()
+                    }
+                    created += pack
                 }
+                created.toList()
+            } catch (failure: Throwable) {
+                created.asReversed().forEach { runCatching { PackStore.delete(it) } }
+                throw failure
             }
         }
     } finally { prepared.deleteRecursively() }
@@ -90,13 +104,11 @@ fun Studio.receive(code: Int, data: Intent) {
         if (clip == null || !StickerRules.isValidPackSize(clip.itemCount)) { msg(S.select_batch); return }
         val uris = List(clip.itemCount) { clip.getItemAt(it).uri }.filterNotNull()
         if (uris.size != clip.itemCount || uris.any { it.scheme != "content" }) { msg(S.select_batch); return }
-        name(title=S.pack_name) { title ->
-            work({
-                importBatch(filesDir,cacheDir,title,s(S.sticker),uris.size) { index,temp ->
-                    copyUri(uris[index],temp,StickerRules.MAX_IMAGE_BYTES)
-                }
-            },{ if (it is MixedBatch) msg(S.select_batch) else report(it) }) { pack(it) }
-        }
+        work({
+            importBatch(filesDir,cacheDir,s(S.auto_pack_name),s(S.sticker),uris.size) { index,temp ->
+                copyUri(uris[index],temp,StickerRules.MAX_IMAGE_BYTES)
+            }
+        },{ if (it is MixedBatch) msg(S.select_batch) else report(it) }) { myStickers() }
         return
     }
     val uri = data.data ?: data.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri

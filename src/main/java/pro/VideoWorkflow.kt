@@ -967,42 +967,27 @@ private fun Studio.videoPreviewOverlay(id: String, emojiMode: Boolean) {
 
 private fun Studio.saveVideoStickerToPack(id: String) {
     val project = repo.load(id) ?: run { msg(S.missing); return }
-    val packs = PackStore.list(filesDir).filter { it.name.startsWith("v") }
-    val eligible = packs.filter { it.items().size < StickerRules.MAX_STICKERS_PER_PACK }
-    val selected = eligible.firstOrNull { it.name == project.pack }
-    when {
-        selected != null -> renderAndSaveVideoSticker(id, selected.name)
-        eligible.size == 1 -> {
-            repo.setPack(id, eligible.single().name)
-            renderAndSaveVideoSticker(id, eligible.single().name)
-        }
-        eligible.size > 1 -> choose(s(S.video_choose_pack), eligible.map {
-            it.displayTitle() + " · " + it.items().size + "/" + StickerRules.MAX_STICKERS_PER_PACK
-        }) { index ->
-            repo.setPack(id, eligible[index].name)
-            renderAndSaveVideoSticker(id, eligible[index].name)
-        }
-        else -> {
-            val title = if (packs.isEmpty()) S.video_pack_required_title else S.pack_limit
-            val message = if (packs.isEmpty()) S.video_pack_required_message else S.video_pack_full_message
-            dialog(AlertDialog.Builder(this)
-                .setTitle(title)
-                .setMessage(message)
-                .setNegativeButton(S.cancel, null)
-                .setPositiveButton(S.video_create_pack) { _, _ ->
-                    name(title = S.pack_name) { packTitle ->
-                        work({
-                            var stamp = System.currentTimeMillis()
-                            while (filesDir.child("v" + stamp).exists()) stamp++
-                            val createdPackId = "v" + stamp
-                            PackStore.edit(filesDir, createdPackId, packTitle) { it.refreshTray() }
-                            repo.setPack(id, createdPackId)
-                            createdPackId
-                        }) { createdPackId -> renderAndSaveVideoSticker(id, createdPackId) }
-                    }
-                })
-        }
+    val allPacks = PackStore.list(filesDir)
+    val animatedPacks = allPacks.filter { it.name.startsWith("v") }
+    val partial = animatedPacks.filter { it.items().size < StickerRules.MIN_STICKERS_PER_PACK }
+    val selected = partial.firstOrNull { it.name == project.pack } ?: partial.firstOrNull()
+
+    if (selected != null) {
+        repo.setPack(id,selected.name)
+        renderAndSaveVideoSticker(id,selected.name)
+        return
     }
+    if (allPacks.size >= StickerRules.MAX_PACKS) {
+        msg(S.auto_pack_limit)
+        return
+    }
+    val createdPackId = PackNaming.nextId(filesDir,"v")
+    val packTitle = PackNaming.nextTitle(filesDir,s(S.auto_pack_name))
+    work({
+        val created = PackStore.edit(filesDir,createdPackId,packTitle) { it.refreshTray() }
+        repo.setPack(id,created.name)
+        created.name
+    }) { renderAndSaveVideoSticker(id,it) }
 }
 
 private fun Studio.renderAndSaveVideoSticker(id: String, packId: String) {
@@ -1026,7 +1011,7 @@ private fun Studio.renderAndSaveVideoSticker(id: String, packId: String) {
         stopAudio()
         work({
             PackStore.edit(filesDir, packId) { stage ->
-                require(stage.items().size < StickerRules.MAX_STICKERS_PER_PACK)
+                require(stage.items().size < StickerRules.MIN_STICKERS_PER_PACK)
                 var stamp = System.currentTimeMillis()
                 while (stage.child(stamp.toString() + ".webp").exists()) stamp++
                 val sticker = stage.child(stamp.toString() + ".webp")
@@ -1041,7 +1026,7 @@ private fun Studio.renderAndSaveVideoSticker(id: String, packId: String) {
             }
         }) { dir ->
             repo.setPack(id, packId)
-            pack(dir)
+            myStickers()
         }
     }
 }
