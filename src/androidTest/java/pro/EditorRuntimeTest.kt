@@ -107,7 +107,9 @@ class EditorRuntimeTest {
             fun frame(color: Int) = Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
             val animated = animateFrameSequence(listOf(120,180)) { frame(if (it == 0) Color.BLUE else Color.RED) }
             val still = frame(Color.BLUE).consumed { it.staticSticker() }
-            val pack = importBatch(root,root,"Animated","Sticker",3) { _,file -> file.writeBytes(animated) }
+            val packs = importBatch(root,root,"Animated","Sticker",3) { _,file -> file.writeBytes(animated) }
+            assertEquals(1,packs.size)
+            val pack = packs.single()
             assertTrue(pack.name.startsWith("v"))
             validatePack(pack)
             for (item in pack.items()) assertEquals(listOf(120,180),Webp.parse(item.readBytes()).frames.map { it.ms })
@@ -115,7 +117,7 @@ class EditorRuntimeTest {
                 importBatch(root,root,"Mixed","Sticker",3) { i,file -> file.writeBytes(if (i == 1) animated else still) }
                 fail("Mixed pack was published")
             } catch (_: MixedBatch) {
-                assertEquals(listOf(pack),root.listFiles()!!.toList())
+                assertEquals(listOf(pack),PackStore.list(root))
             }
         } finally { root.deleteRecursively() }
     }
